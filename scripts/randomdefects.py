@@ -1,5 +1,6 @@
 import numpy as np
 import matplotlib.pyplot as plt
+# from numba import jit
 # import ipdb
 
 
@@ -89,6 +90,7 @@ def doMC(nV, nInner):
             siteVac[thisNN - 1] = True
             labels[thisSite - 1], labels[thisNN - 1] = labels[thisNN - 1], 0
             xyAtoms[labels[thisSite - 1] - 1] -= np.array(dStep[iNN][jJump - 1])
+        # plot_lattice_and_vacancies()
 
 
 def runMC(nVac):
@@ -115,7 +117,7 @@ def runMC(nVac):
 # Running the simulation
 
 results = runMC(nVac)
-np.savetxt("bla", results)
+np.savetxt("rSqr_random.csv", results, header="time mean_rSqr")
 
 # Plotting
 plt.plot(results[:, 0], results[:, 1], label="Mean Squared Displacement")
