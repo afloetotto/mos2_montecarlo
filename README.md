@@ -4,7 +4,7 @@ This package includes tools to perform Monte-Carlo simulations on the lattice of
 
 ## Installation
 
-After installing git and python you can get this package by calling the following commands wherever you want to save the source code folder. I recommend to use a designated virtual environment/conda environment. This package is still work in progress. Using pip's editable installation you can access new version using `git pull`:
+After installing git and python you can get this package by calling the following commands wherever you want to save the source code folder. I recommend to use a designated virtual environment/conda environment.
 
 ```bash
 git clone https://gitlab.tu-ilmenau.de/aafl6143/mos2_montecarlo
@@ -12,8 +12,8 @@ cd mos2_montecarlo
 pip install -e .
 ```
 
-```
-```
+This package is still work in progress. Using pip's editable installation you
+can access new version using `git pull`:
 
 ## Basic Usage
 
@@ -29,6 +29,4 @@ for i in range(n_iterations):
     if i % n_inner == 0:
         # look at the data, store it ...
         print("vacant sites:", MCModel.vIdx)
-```
-
 ```
