@@ -13,8 +13,8 @@ cd mos2_montecarlo
 pip install -e .
 ```
 
-This package is still work in progress. Using pip's editable installation you
-can directly access new versions just by calling `git pull` in the source code directory.
+This package is still work in progress.
+Using pip's editable installation, you can directly access new versions just by calling `git pull` in the source code directory.
 
 ## Basic Usage
 
