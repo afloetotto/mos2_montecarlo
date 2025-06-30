@@ -15,7 +15,7 @@ class MoS2MC:
         unit_vectors: np.ndarray,
     ) -> None:
         """
-        Initialize the MOnte-Carlo model
+        Initialize the Monte-Carlo model
 
         Args:
             nx (int): Lattice dimension in x direction
