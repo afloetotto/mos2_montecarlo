@@ -1,119 +1,101 @@
 import numpy as np
-import matplotlib.pyplot as plt
+
+# import matplotlib.pyplot as plt
+
 # from numba import jit
-# import ipdb
 
 
 class MoS2MC:
-    def __init__(self, NX, NY, nVac, mode) -> None:
-        # handle parameters
-        self.NX = NX
-        self.NY = NY
-        self.nTot = NX * NY
-        self.nVac = nVac
-        self.mode = mode  # how the vacancies are initialized
+    def __init__(
+        self, nx: int, ny: int, initial_vacancies: list[tuple[int, int]]
+    ) -> None:
+        """
+        Initialize the MOnte-Carlo model
 
-        # lattice increments
-        self.dX = np.sqrt(3) / 2.0
-        self.dY = 3 / 2.0
-
-        # Define jumping neighbors
-        print("odd und evn tauschen? (pyodd, pyevn)")
-        self.oddXY = [[(0, 1), (-1, 1)], [(1, 0), (0, -1)], [(-1, 0), (-1, -1)]]
-        self.evnXY = [[(1, 1), (0, 1)], [(1, 0), (1, -1)], [(-1, 0), (0, -1)]]
-        self.dStep = [[(1, 1), (-1, 1)], [(2, 0), (1, -1)], [(-2, 0), (-1, -1)]]
-
-        # initialize vacancy and atom positions
-        self.doInit()
-
-    # define hexagonal lattice coordinates
-    print("Ist das richtig 0-indiziert?")
-
-    def hXY(self, n):
-        return (1 + (n - 1) % self.NX, 1 + ((n - 1) % self.nTot) // self.NX)
-
-    def hN(self, xy):
-        return self.NX * (xy[1] - 1) + xy[0]
-
-    def hNpbc(self, xy):
-        return self.NX * ((xy[1] - 1) % self.NY) + ((xy[0] - 1) % self.NX) + 1
-
-    # initialize the vacancy positions
-    def place_vacancies(self):
-        if self.mode == "random":
-            # Place vacancies at random sites
-            jVac = 0
-            while jVac < self.nVac:
-                vac_index = np.random.randint(0, self.nTot)
-                if not self.siteVac[vac_index]:
-                    self.siteVac[vac_index] = True
-                    self.vIdx[jVac] = vac_index
-                    jVac += 1
-        elif self.mode == "line":
-            # Place 6 vacancies in a horizontal line in the second row from the bottom
-            y_row = self.NY - 1  # bottom row (0-indexed)
-            for jVac in range(self.nVac):
-                x = jVac + 1
-                vac_index = self.hN((x, y_row))
-                self.siteVac[vac_index] = True
-                self.vIdx[jVac] = vac_index
-        else:
-            raise ValueError("unknown mode for vacancy creation")
-
-    def doInit(self):
-        self.vIdx = np.zeros(self.nVac, dtype=int)  # sites of vacancies
-        self.siteVac = np.zeros(self.nTot, dtype=bool)  # True if vacancy, False if atom
-        self.labels = np.full(self.nTot, fill_value=-1, dtype=int)
-        self.xyAtoms = np.zeros((self.nTot - self.nVac, 2))
-        print("wo ist die init für xyAtoms gelandet?")
-
-        self.place_vacancies()
-
-        # fill self.labels and self.xyAtoms
-        # labels: -1 if site is vacant, atom index otherwise
-        jAtom = 0
-        for i in range(self.nTot):
-            if not self.siteVac[i]:
-                self.labels[i] = jAtom
-                self.xyAtoms[jAtom, :] = self.hXY(i)
-                jAtom += 1
-
-    def MCstep(self):
-        idx = np.random.randint(self.nVac)
-        thisSite = self.vIdx[idx]
-        xy = self.hXY(thisSite)
-        iNN = np.random.randint(3)
-
-        if xy[1] % 2 == 1:
-            nnA = self.hNpbc(
-                (xy[0] + self.oddXY[iNN][0][0], xy[1] + self.oddXY[iNN][0][1])
+        Args:
+            nx (int): Lattice dimension in x direction
+            ny (int): Lattice dimension in y direction
+            initial_vacancies (list[tuple[int, int]]): List of vacant sites.
+            Each vacant site is specified with a tuple of the x index and the y
+            index.
+            The periodic boundary conditions will be applied automatically.
+            The vacant sites (in the first unit cell) will be stored in the property vacancies.
+        """
+        # save parameters as class properties
+        self.nx = nx
+        self.ny = ny
+        self.vacancies = [self.apply_pbc(site) for site in initial_vacancies]
+        if len(self.vacancies) != len(set(self.vacancies)):
+            raise ValueError(
+                "There are duplicate vacancies after applying"
+                "periodic boundary conditions to the list of initial vacancies"
             )
-            nnB = self.hNpbc(
-                (xy[0] + self.oddXY[iNN][1][0], xy[1] + self.oddXY[iNN][1][1])
-            )
-        else:
-            nnA = self.hNpbc(
-                (xy[0] + self.evnXY[iNN][0][0], xy[1] + self.evnXY[iNN][0][1])
-            )
-            nnB = self.hNpbc(
-                (xy[0] + self.evnXY[iNN][1][0], xy[1] + self.evnXY[iNN][1][1])
-            )
+        # initialze further class properties
+        self.njumps = 0  # number of jumps
 
-        if self.siteVac[nnA] and not self.siteVac[nnB]:
-            thisNN = nnB
-            jJump = 1
-        elif not self.siteVac[nnA] and self.siteVac[nnB]:
-            thisNN = nnA
-            jJump = 0
-        else:
-            # no jump
-            return
+        # lookup table for finding the nearest neighbors of a site
+        # the 6 nn are divided in 3 groups
+        # for a vacancy to jump into an occupied site, the other site in the group has to be vacant
+        self.nearest_neighbor_offsets = [
+            # "top right" hexagon
+            [(0, 1), (1, 0)],
+            # "bottom" hexagon
+            [(1, -1), (0, -1)],
+            # "top left" hexagon
+            [(-1, 0), (-1, 1)],
+        ]
 
-        # process the jump
-        self.vIdx[idx] = thisNN
-        self.siteVac[thisSite] = False
-        self.siteVac[thisNN] = True
-        self.labels[thisSite] = self.labels[thisNN]
-        self.labels[thisNN] = -1
-        print("ist das jJump als index für self.dStep richtig?")
-        self.xyAtoms[self.labels[thisSite]] -= np.array(self.dStep[iNN][jJump])
+    def apply_pbc(self, site: tuple[int, int]) -> tuple[int, int]:
+        """
+        Apply periodic boundary conditions to the indices of a site.
+
+        Args:
+            site (tuple[int, int]): Site indices of form (x_index, y_index)
+
+        Returns:
+            tuple[int, int]: Site indices with pbc applied
+        """
+        return (site[0] % self.nx, site[1] % self.ny)
+
+    def is_vacant(self, site: tuple[int, int]) -> bool:
+        """
+        Check if a specific site is vacant
+
+        Args:
+            site (tuple[int, int]): Site indices of form (x_index, y_index)
+
+        Returns:
+            bool: True if the site is vacant, else False
+        """
+        return self.apply_pbc(site) in self.vacancies
+
+    def mc_step(self):
+        """
+        Perform a single Monte-Carlo step.
+        The vacancy to potentially jump is selected randomly.
+        The direction of the jump according is selected randomly from
+        self.nearest_neighbor_offsets.
+        A jump is only performed, if the assisting site is vacant.
+        """
+        # randomly select a vacancy to jump (maybe)
+        vac_idx = np.random.randint(len(self.vacancies))
+        this_site = self.vacancies[vac_idx]
+        # randomly select the direction of the jump
+        dir_idx = np.random.randint(len(self.nearest_neighbor_offsets))
+        # save the nearest neaghbor sites in that direction
+        # making sure to apply the periodic boundary conditions
+        nn_sites = [
+            self.apply_pbc(tuple(np.add(this_site, offset)))
+            for offset in self.nearest_neighbor_offsets[dir_idx]
+        ]
+        # check if these nearest neighbor sites are vacant
+        vacant_check = [self.is_vacant(site) for site in nn_sites]
+        # check if a jump is possible
+        if vacant_check[0] and not vacant_check[1]:
+            # vacancy jumps from site0 to nn[1]
+            self.vacancies[vac_idx] = nn_sites[1]
+            self.njumps += 1
+        elif vacant_check[1] and not vacant_check[0]:
+            # vacancy jumps from site0 to nn[0]
+            self.vacancies[vac_idx] = nn_sites[0]
+            self.njumps += 1
