@@ -20,7 +20,9 @@ The following script shows how to initialize the Monte-Carlo model defined in
 this package and run a simulation with it.
 The simulation runs on a lattice consisting of nx x ny sites.
 The initial vacancies are specified using their indices on this lattice.
-In this case the y index is 2 while the x index varies from 1 to 4, forming a line of 4 vacancies.
+In this case there are 4 vacancies.
+The initial x index is 4 for all of them while the initial y index varies from 3 to 6, forming a straight line of vacancies.
+In the for loop 10,000 Monte-Carlo steps are performed, saving the cartesian positions of all atoms after every 10 steps.
 After the simulation is finished, the trajectory is saved in the xyz file format for further analysis.
 
 ```python
@@ -36,9 +38,9 @@ cell = np.array(  # 2d unit cell used to calculate cartesian positions of atoms
     ]
 )
 MCmodel = MoS2MC(
-    nx=6,  # number of sites in x
-    ny=6,  # number of sites in y
-    initial_vacancies=[(x_ind, 2) for x_ind in range(1, 5)],
+    nx=10,  # number of sites in x
+    ny=10,  # number of sites in y
+    initial_vacancies=[(4, y_ind) for y_ind in range(3, 7)],
     unit_vectors=cell,
 )
 print("initial vacancy positions:", MCmodel.vacancies)
@@ -55,7 +57,7 @@ print(f"number of jumps after {n_steps} MC steps:", MCmodel.njumps)
 print("final vacancy positions:", MCmodel.vacancies)
 
 # save the resulting trajectory
-xyz_file = f"example_trajectory.xyz"
+xyz_file = "example_trajectory.xyz"
 print(f"writing trajectory to {xyz_file}")
 write_xyz(filename=xyz_file, positions_list=frames)
 ```

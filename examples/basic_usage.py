@@ -10,9 +10,9 @@ cell = np.array(  # 2d unit cell used to calculate cartesian positions of atoms
     ]
 )
 MCmodel = MoS2MC(
-    nx=6,  # number of sites in x
-    ny=6,  # number of sites in y
-    initial_vacancies=[(x_ind, 2) for x_ind in range(1, 5)],
+    nx=10,  # number of sites in x
+    ny=10,  # number of sites in y
+    initial_vacancies=[(4, y_ind) for y_ind in range(3, 7)],
     unit_vectors=cell,
 )
 print("initial vacancy positions:", MCmodel.vacancies)
@@ -29,6 +29,6 @@ print(f"number of jumps after {n_steps} MC steps:", MCmodel.njumps)
 print("final vacancy positions:", MCmodel.vacancies)
 
 # save the resulting trajectory
-xyz_file = f"example_trajectory.xyz"
+xyz_file = "example_trajectory.xyz"
 print(f"writing trajectory to {xyz_file}")
 write_xyz(filename=xyz_file, positions_list=frames)
