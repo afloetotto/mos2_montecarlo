@@ -28,7 +28,7 @@ class MoS2MC:
             automatically. The vacant sites (in the first unit cell) will be
             stored in the property vacancies.
 
-            unit_vectors (np.ndarray): 2d unit vectors specific as a 2d numpy
+            unit_vectors (np.ndarray): 2d unit vectors specified as a 2d numpy
             array of shape (2, 2). Each vector is one row of the array. This is
             used to construct the cartesian atomic positions and e.g. save them
             in a xyz file.
@@ -42,7 +42,7 @@ class MoS2MC:
         self.vacancies = [self.apply_pbc(site) for site in initial_vacancies]
         if len(self.vacancies) != len(set(self.vacancies)):
             raise ValueError(
-                "There are duplicate vacancies after applying"
+                "There are duplicate vacancies after applying "
                 "periodic boundary conditions to the list of initial vacancies"
             )
         # initialze further class attributes
@@ -87,7 +87,7 @@ class MoS2MC:
         Convert the 2d index of sites into a 1d index used to access the
         cartesian lattice positions (self.cartesian_lattice).
         """
-        return self.nx * site[1] + site[0] - 1
+        return self.nx * site[1] + site[0]
 
     def get_cartesian_atom_positions(self) -> npt.NDArray[np.float64]:
         """
