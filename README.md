@@ -16,14 +16,12 @@ This package is still work in progress.
 Using pip's editable installation, you can directly access new versions just by calling `git pull` in the source code directory.
 
 ## Basic Usage
-The following script shows how to initialize the Monte-Carlo model defined in
-this package and run a simulation with it.
-The simulation runs on a lattice consisting of nx x ny sites.
-The initial vacancies are specified using their indices on this lattice.
-In this case there are 4 vacancies.
-The initial x index is 4 for all of them while the initial y index varies from 3 to 6, forming a straight line of vacancies.
-In the for loop 10,000 Monte-Carlo steps are performed, saving the cartesian positions of all atoms after every 10 steps.
-After the simulation is finished, the trajectory is saved in the xyz file format for further analysis.
+The following script demonstrates how to initialize the Monte Carlo model provided by this package and run a simulation.
+
+The simulation is performed on a lattice with dimensions nx × ny. Each site on the lattice is identified by a 2D index (`x_ind`, `y_ind`), where `x_ind` and `y_ind` are integer multiples of the 2D lattice’s primitive unit vectors.
+To define the initial state, vacancies positions are specified as a list of these 2D indices.
+The simulation advances by calling the `mc_step()` class method, which performs a single Monte Carlo step.
+Once the simulation is complete, the resulting trajectory is saved in XYZ file format for further analysis.
 
 ```python
 import numpy as np
