@@ -21,12 +21,12 @@ The following script demonstrates how to initialize the Monte Carlo model provid
 The simulation is performed on a lattice with dimensions nx × ny. Each site on the lattice is identified by a 2D index (`x_ind`, `y_ind`), where `x_ind` and `y_ind` are integer multiples of the 2D lattice’s primitive unit vectors.
 To define the initial state, vacancies positions are specified as a list of these 2D indices.
 The simulation advances by calling the `mc_step()` class method, which performs a single Monte Carlo step.
-Once the simulation is complete, the resulting trajectory is saved in XYZ file format for further analysis.
+At every `n_skip` th step the current positions of atoms and vacancies are appended to a trajectory file in the XYZ format.
 
 ```python
 import numpy as np
 from mos2_montecarlo.model import MoS2MC
-from mos2_montecarlo.tools import write_xyz
+from mos2_montecarlo.tools import write_frame_to_xyz
 
 # setup the Monte-Carlo model
 cell = np.array(  # 2d unit cell used to calculate cartesian positions of atoms
@@ -40,22 +40,24 @@ MCmodel = MoS2MC(
     ny=10,  # number of sites in y
     initial_vacancies=[(4, y_ind) for y_ind in range(3, 7)],
     unit_vectors=cell,
+    dissociation_probabilty=0,
 )
 print("initial vacancy positions:", MCmodel.vacancies)
 
 # do the simulation for n_step steps and save the positions at every n_skip th step
 n_steps = 10000
 n_skip = 10
-frames = []
+vacancy_positions_list = []
 for i in range(n_steps):
     if i % n_skip == 0:
-        frames.append(MCmodel.get_cartesian_atom_positions())
+        write_frame_to_xyz(
+            filename="atom_trajectory.xyz", frame=MCmodel.get_cartesian_atom_positions()
+        )
+        write_frame_to_xyz(
+            filename="vacancy_trajectory.xyz",
+            frame=MCmodel.get_cartesian_vacancy_positions(),
+        )
     MCmodel.mc_step()
 print(f"number of jumps after {n_steps} MC steps:", MCmodel.njumps)
 print("final vacancy positions:", MCmodel.vacancies)
-
-# save the resulting trajectory
-xyz_file = "example_trajectory.xyz"
-print(f"writing trajectory to {xyz_file}")
-write_xyz(filename=xyz_file, positions_list=frames)
 ```
