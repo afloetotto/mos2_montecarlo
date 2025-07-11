@@ -1,3 +1,4 @@
+import os
 import numpy as np
 from mos2_montecarlo.model import MoS2MC
 from mos2_montecarlo.tools import write_frame_to_xyz
@@ -18,17 +19,24 @@ MCmodel = MoS2MC(
 )
 print("initial vacancy positions:", MCmodel.vacancies)
 
-# do the simulation for n_step steps and save the positions at every n_skip th step
-n_steps = 100
-n_skip = 1
-vacancy_positions_list = []
+# define files to save the trajectory
+atom_trajectory_file = "atom_trajectory.xyz"
+vacancy_trajectory_file = "vacancy_trajectory.xyz"
+# delete trajectory files if they already exist
+for file in [atom_trajectory_file, vacancy_trajectory_file]:
+    if os.path.isfile(file):
+        os.remove(file)
+
+# run the simulation for n_step steps and save the positions at every n_skip th step
+n_steps = 10000
+n_skip = 10
 for i in range(n_steps):
     if i % n_skip == 0:
         write_frame_to_xyz(
-            filename="atom_trajectory.xyz", frame=MCmodel.get_cartesian_atom_positions()
+            filename=atom_trajectory_file, frame=MCmodel.get_cartesian_atom_positions()
         )
         write_frame_to_xyz(
-            filename="vacancy_trajectory.xyz",
+            filename=vacancy_trajectory_file,
             frame=MCmodel.get_cartesian_vacancy_positions(),
         )
     MCmodel.mc_step()

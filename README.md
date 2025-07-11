@@ -1,6 +1,6 @@
 # mos2_montecarlo
 
-This package includes tools to perform Monte-Carlo simulations on the lattice of one sulfur layer in MoS2 (or other 2d lattices).
+This package includes tools to perform Monte-Carlo simulations on the lattice of one sulfur layer in MoS₂ (or other 2d lattices).
 
 ## Installation
 
@@ -22,8 +22,11 @@ The simulation is performed on a lattice with dimensions nx × ny. Each site on 
 To define the initial state, vacancies positions are specified as a list of these 2D indices.
 The simulation advances by calling the `mc_step()` class method, which performs a single Monte Carlo step.
 At every `n_skip` th step the current positions of atoms and vacancies are appended to a trajectory file in the XYZ format.
+If the trajectory files already exist before the start of the simulation, the old trajectories are delete by this script before writing the new trajectories to the files.
+Remove that part of the script if you want to save consecutive simulations to the same file.
 
 ```python
+import os
 import numpy as np
 from mos2_montecarlo.model import MoS2MC
 from mos2_montecarlo.tools import write_frame_to_xyz
@@ -44,17 +47,24 @@ MCmodel = MoS2MC(
 )
 print("initial vacancy positions:", MCmodel.vacancies)
 
-# do the simulation for n_step steps and save the positions at every n_skip th step
+# define files to save the trajectory
+atom_trajectory_file = "atom_trajectory.xyz"
+vacancy_trajectory_file = "vacancy_trajectory.xyz"
+# delete trajectory files if they already exist
+for file in [atom_trajectory_file, vacancy_trajectory_file]:
+    if os.path.isfile(file):
+        os.remove(file)
+
+# run the simulation for n_step steps and save the positions at every n_skip th step
 n_steps = 10000
 n_skip = 10
-vacancy_positions_list = []
 for i in range(n_steps):
     if i % n_skip == 0:
         write_frame_to_xyz(
-            filename="atom_trajectory.xyz", frame=MCmodel.get_cartesian_atom_positions()
+            filename=atom_trajectory_file, frame=MCmodel.get_cartesian_atom_positions()
         )
         write_frame_to_xyz(
-            filename="vacancy_trajectory.xyz",
+            filename=vacancy_trajectory_file,
             frame=MCmodel.get_cartesian_vacancy_positions(),
         )
     MCmodel.mc_step()
