@@ -1,9 +1,7 @@
 import numpy as np
-import numpy.typing as npt
+from numpy.typing import NDArray
 
-# import matplotlib.pyplot as plt
-
-# from numba import jit
+# from numba.experimental import jitclass
 
 
 class MoS2MC:
@@ -11,8 +9,8 @@ class MoS2MC:
         self,
         nx: int,
         ny: int,
-        initial_vacancies: list[tuple[int, int]],
-        unit_vectors: np.ndarray,
+        initial_vacancies: NDArray[np.int32],
+        unit_vectors: NDArray[np.float64],
         dissociation_probabilty: float = 1.0,
     ) -> None:
         """
@@ -23,9 +21,10 @@ class MoS2MC:
 
             ny (int): Lattice dimension in y direction
 
-            initial_vacancies (list[tuple[int, int]]): List of vacant sites.
-            Each vacant site is specified with a tuple of the x index and the y
-            index. The periodic boundary conditions will be applied
+            initial_vacancies (NDArray[np.int32]): 2d array of vacant sites
+            with shape (n_vacancies, 2). Each vacant site (each row) is
+            specified with a x index (first column) and a y index (second
+            column). The periodic boundary conditions will be applied
             automatically. The vacant sites (in the first unit cell) will be
             stored in the property vacancies.
 
@@ -35,41 +34,48 @@ class MoS2MC:
             in a xyz file.
         """
         # save parameters as class properties
-        self.nx = nx
-        self.ny = ny
-        self.unit_vectors = unit_vectors
-        self.dissociation_probability = dissociation_probabilty
+        self.nx = np.int32(nx)
+        self.ny = np.int32(ny)
+        self.unit_vectors = np.ascontiguousarray(unit_vectors, dtype=np.float64)
+        self.dissociation_probability = np.float64(dissociation_probabilty)
         # apply pbc to the vacancies
         # make sure that this list always only contains values in the first unit cell
-        self.vacancies = [self.apply_pbc(site) for site in initial_vacancies]
-        if len(self.vacancies) != len(set(self.vacancies)):
+        self.vacancies = np.ascontiguousarray(
+            [self.apply_pbc(site) for site in initial_vacancies], dtype=np.int32
+        )
+        if len(self.vacancies) != len(np.unique(self.vacancies, axis=0)):
             raise ValueError(
                 "There are duplicate vacancies after applying "
                 "periodic boundary conditions to the list of initial vacancies"
             )
         # initialze further class attributes
-        self.njumps = 0  # number of jumps
+        self.njumps = np.int32(0)  # number of jumps
 
         # cartesian positions of lattice sites
-        self.cartesian_lattice = self.init_cartesian_lattice()
+        self.cartesian_lattice = np.ascontiguousarray(
+            self.init_cartesian_lattice(), dtype=np.float64
+        )
 
         # lookup table for finding the nearest neighbors of a site
         # the 6 nn are divided in 3 groups
         # for a vacancy to jump into an occupied site, the other site in the group has to be vacant
-        self.nearest_neighbor_offsets = [
-            # "top right" hexagon
-            [(0, 1), (1, 0)],
-            # "bottom" hexagon
-            [(1, -1), (0, -1)],
-            # "top left" hexagon
-            [(-1, 0), (-1, 1)],
-        ]
+        self.nearest_neighbor_offsets = np.ascontiguousarray(
+            [
+                # "top right" hexagon
+                [[0, 1], [1, 0]],
+                # "bottom" hexagon
+                [[1, -1], [0, -1]],
+                # "top left" hexagon
+                [[-1, 0], [-1, 1]],
+            ],
+            dtype=np.int32,
+        )
         # THIS HAS TO BE IN THE CORRECT ORDER (either clockwise or anti-clockwise)
-        self.nearest_neighbor_offsets_flat = np.concatenate(
-            self.nearest_neighbor_offsets
+        self.nearest_neighbor_offsets_flat = self.nearest_neighbor_offsets.reshape(
+            -1, 2
         )
 
-    def init_cartesian_lattice(self) -> npt.NDArray[np.float64]:
+    def init_cartesian_lattice(self) -> NDArray[np.float64]:
         """
         Construct an array with shape (<number of sites>, 3). Each row stores
         the cartesian positions of one lattice site. This also includes the
@@ -78,7 +84,7 @@ class MoS2MC:
         as follows: First, the nx sites with y_idx=0 with increasing x_idx,
         then the nx sites with y_idx=1 and so on.
         """
-        positions = np.zeros((self.nx * self.ny, 3))
+        positions = np.zeros((self.nx * self.ny, 3), dtype=np.float64)
         i = 0
         for y_idx in range(self.ny):
             for x_idx in range(self.nx):
@@ -88,14 +94,14 @@ class MoS2MC:
                 i += 1
         return positions
 
-    def site_idx2cartesian_idx(self, site: tuple[int, int]) -> int:
+    def site_idx2cartesian_idx(self, site: NDArray[np.int32]) -> np.int32:
         """
         Convert the 2d index of sites into a 1d index used to access the
         cartesian lattice positions (self.cartesian_lattice).
         """
         return self.nx * site[1] + site[0]
 
-    def get_cartesian_atom_positions(self) -> npt.NDArray[np.float64]:
+    def get_cartesian_atom_positions(self) -> NDArray[np.float64]:
         """
         Return the cartesian positions of all atoms at the current state of the
         simulation as a numpy array of shape (<number of atoms>, 3).
@@ -103,12 +109,12 @@ class MoS2MC:
         inds = [self.site_idx2cartesian_idx(site) for site in self.vacancies]
         return np.delete(self.cartesian_lattice, inds, axis=0)
 
-    def get_cartesian_vacancy_positions(self) -> npt.NDArray[np.float64]:
+    def get_cartesian_vacancy_positions(self) -> NDArray[np.float64]:
         """
         Return the cartesian positions of all vacancies at the current state of the
         simulation as a numpy array of shape (<number of vacancies>, 3).
         """
-        positions = np.zeros((len(self.vacancies), 3))
+        positions = np.zeros((len(self.vacancies), 3), dtype=np.float64)
         i = 0
         for x_idx, y_idx in self.vacancies:
             positions[i, :2] = (
@@ -117,34 +123,36 @@ class MoS2MC:
             i += 1
         return positions
 
-    def apply_pbc(self, site: tuple[int, int]) -> tuple[int, int]:
+    def apply_pbc(self, site: NDArray[np.int32]) -> NDArray[np.int32]:
         """
         Apply periodic boundary conditions to the indices of a site.
 
         Args:
-            site (tuple[int, int]): Site indices of form (x_index, y_index)
+            site (NDArray[np.int32]): Site indices of form [x_index, y_index]
 
         Returns:
-            tuple[int, int]: Site indices with pbc applied
+            NDArray[np.int32]: Site indices with pbc applied
         """
-        return (site[0] % self.nx, site[1] % self.ny)
+        return np.ascontiguousarray(
+            [site[0] % self.nx, site[1] % self.ny], dtype=np.int32
+        )
 
-    def is_vacant(self, site: tuple[int, int]) -> bool:
+    def is_vacant(self, site: NDArray[np.int32]) -> bool:
         """
         Check if a specific site is vacant
 
         Args:
-            site (tuple[int, int]): Site indices of form (x_index, y_index)
+            site (NDArray[np.int32]): Site indices of form [x_index, y_index]
 
         Returns:
             bool: True if the site is vacant, else False
         """
-        return self.apply_pbc(site) in self.vacancies
+        return bool(np.any(np.all(site == self.vacancies, axis=1)))
 
     def check_line_dissociation(
         self,
-        this_site: tuple[int, int],
-        assisting_site_direction: tuple[int, int],
+        this_site: NDArray[np.int32],
+        assisting_site_direction: NDArray[np.int32],
     ) -> bool:
         """
         Check wether the jumping vacancy is part of the line or not. In the
@@ -153,8 +161,8 @@ class MoS2MC:
         performed.
 
         Args:
-            this_site (tuple[int, int]): Index of the jumping vacancy
-            assisting_site_direction (tuple[int, int]): Direction from the
+            this_site (NDArray[np.int32]): Index of the jumping vacancy
+            assisting_site_direction (NDArray[np.int32]): Direction from the
             jumping vacancy towards the assisting vacancy
         Returns:
             bool: Wether to perform the jump (True: jump / False: do not jump)
@@ -171,15 +179,14 @@ class MoS2MC:
             for i in range(dir_ind - 4, dir_ind - 1)
         ]
         opposite_sites = [
-            self.apply_pbc(tuple(np.add(this_site, d)))
-            for d in opposite_site_directions
+            self.apply_pbc(this_site + d) for d in opposite_site_directions
         ]
         # check wether the jumping vacancy is part of a vacancy line
         line_check = np.any([self.is_vacant(site) for site in opposite_sites])
         if line_check:
             # the jumping vacancy is part of a line
             # perform the jump with the specified propability
-            return np.random.rand() < self.dissociation_probability
+            return bool(np.random.rand() < self.dissociation_probability)
         # the jumping vacancy is not part of a line
         # always perform the jump
         return True
@@ -200,7 +207,7 @@ class MoS2MC:
         # save the nearest neaghbor sites in that direction
         # making sure to apply the periodic boundary conditions
         nn_directions = self.nearest_neighbor_offsets[dir_idx]
-        nn_sites = [self.apply_pbc(tuple(np.add(this_site, d))) for d in nn_directions]
+        nn_sites = [self.apply_pbc(this_site + d) for d in nn_directions]
         # check if these nearest neighbor sites are vacant
         vacant_check = [self.is_vacant(site) for site in nn_sites]
         # check if a jump is possible

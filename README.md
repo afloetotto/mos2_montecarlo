@@ -21,8 +21,9 @@ The following script demonstrates how to initialize the Monte Carlo model provid
 The simulation is performed on a lattice with dimensions nx × ny. Each site on the lattice is identified by a 2D index (`x_ind`, `y_ind`), where `x_ind` and `y_ind` are integer multiples of the 2D lattice’s primitive unit vectors.
 To define the initial state, vacancies positions are specified as a list of these 2D indices.
 The simulation advances by calling the `mc_step()` class method, which performs a single Monte Carlo step.
+
 At every `n_skip` th step the current positions of atoms and vacancies are appended to a trajectory file in the XYZ format.
-If the trajectory files already exist before the start of the simulation, the old trajectories are delete by this script before writing the new trajectories to the files.
+If the trajectory files already exist before the start of the simulation, the old trajectories are deleted by this script before writing the new trajectories to the files.
 Remove that part of the script if you want to save consecutive simulations to the same file.
 
 ```python
