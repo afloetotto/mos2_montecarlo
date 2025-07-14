@@ -166,21 +166,19 @@ class MoS2MC:
             bool: Wether to perform the jump (True: jump / False: do not jump)
         """
         # find the index of the assisting_site_direction in the lookup table
-        comp = [
-            np.all(assisting_site_direction == d)
-            for d in self.nearest_neighbor_offsets_flat
-        ]
+        comp = np.empty(len(self.nearest_neighbor_offsets_flat), dtype=np.bool_)
+        for i, d in enumerate(self.nearest_neighbor_offsets_flat):
+            comp[i] = np.all(assisting_site_direction == d)
         dir_ind = np.where(comp)[0][0]
         # find the 3 sites at the hexagon corners opposite the assisting site
-        opposite_site_directions = [
-            self.nearest_neighbor_offsets_flat[i]
-            for i in range(dir_ind - 4, dir_ind - 1)
-        ]
-        opposite_sites = [
-            self.apply_pbc(this_site + d) for d in opposite_site_directions
-        ]
+        # and check if they are vacant
+        vacancy_check = np.empty(3, dtype=np.bool_)
+        for i, j in enumerate(range(dir_ind - 4, dir_ind - 1)):
+            opposite_site_direction = self.nearest_neighbor_offsets_flat[j]
+            opposite_site = self.apply_pbc(this_site + opposite_site_direction)
+            vacancy_check[i] = self.is_vacant(opposite_site)
         # check wether the jumping vacancy is part of a vacancy line
-        line_check = np.any([self.is_vacant(site) for site in opposite_sites])
+        line_check = np.any(vacancy_check)
         if line_check:
             # the jumping vacancy is part of a line
             # perform the jump with the specified propability
@@ -204,10 +202,13 @@ class MoS2MC:
         dir_idx = np.random.randint(len(self.nearest_neighbor_offsets))
         # save the nearest neaghbor sites in that direction
         # making sure to apply the periodic boundary conditions
-        nn_directions = self.nearest_neighbor_offsets[dir_idx]
-        nn_sites = [self.apply_pbc(this_site + d) for d in nn_directions]
         # check if these nearest neighbor sites are vacant
-        vacant_check = [self.is_vacant(site) for site in nn_sites]
+        nn_directions = self.nearest_neighbor_offsets[dir_idx]
+        nn_sites = np.empty((2, 2), dtype=np.int32)
+        vacant_check = np.empty(2, dtype=np.bool_)
+        for i, d in enumerate(nn_directions):
+            nn_sites[i] = self.apply_pbc(this_site + d)
+            vacant_check[i] = self.is_vacant(nn_sites[i])
         # check if a jump is possible
         if vacant_check[0] and not vacant_check[1]:
             # vacancy jumps from this_site to nn[1]

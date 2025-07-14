@@ -11,7 +11,7 @@ cell = np.array(  # 2d unit cell used to calculate cartesian positions of atoms
     ]
 )
 # setup indices for a straight line of vacancies
-nvac = 4
+nvac = 6
 initial_vacancies = np.zeros((nvac, 2), dtype=np.int32)
 initial_vacancies[:, 0] = 3
 initial_vacancies[:, 1] = range(3, 3 + nvac)
