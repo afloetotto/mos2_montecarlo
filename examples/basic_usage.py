@@ -21,29 +21,25 @@ MCmodel = MoS2MC(
     ny=10,  # number of sites in y
     initial_vacancies=initial_vacancies,
     unit_vectors=cell,
-    dissociation_probabilty=0,  # probility for a jump that dissociates a vacancy line
+    dissociation_probabilty=1,  # probility for a jump that dissociates a vacancy line
 )
 print("initial vacancy positions:", MCmodel.vacancies)
 
-# define files to save the trajectory to
-atom_trajectory_file = "atom_trajectory.xyz"
-vacancy_trajectory_file = "vacancy_trajectory.xyz"
-# delete trajectory files if they already exist
-for file in [atom_trajectory_file, vacancy_trajectory_file]:
-    if os.path.isfile(file):
-        os.remove(file)
+# define file to save the trajectory to
+trajectory_file = "trajectory_basic_usage.xyz"
+# delete trajectory file if they already exist
+if os.path.isfile(trajectory_file):
+    os.remove(trajectory_file)
 
 # run the simulation for n_step steps and save the positions at every n_skip th step
-n_steps = 10000
-n_skip = 10
+n_steps = 1000
+n_skip = 1
 for i in range(n_steps):
     if i % n_skip == 0:
         write_frame_to_xyz(
-            filename=atom_trajectory_file, frame=MCmodel.get_cartesian_atom_positions()
-        )
-        write_frame_to_xyz(
-            filename=vacancy_trajectory_file,
-            frame=MCmodel.get_cartesian_vacancy_positions(),
+            filename=trajectory_file,
+            atom_positions=MCmodel.get_cartesian_atom_positions(),
+            vacancy_positions=MCmodel.get_cartesian_vacancy_positions(),
         )
     MCmodel.mc_step()
 print(f"number of jumps after {n_steps} MC steps:", MCmodel.njumps)

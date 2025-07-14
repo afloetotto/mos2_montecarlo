@@ -55,13 +55,13 @@ class MoS2MC:
                 "There are duplicate vacancies after applying "
                 "periodic boundary conditions to the list of initial vacancies"
             )
-        # initialze further class attributes
-        self.njumps = np.int32(0)  # number of jumps
 
-        # cartesian positions of lattice sites
-        self.cartesian_lattice = np.ascontiguousarray(
-            self.init_cartesian_lattice(), dtype=np.float64
+        # initialize a list of indices for atoms
+        lattice = np.indices((nx, ny)).reshape(2, -1).T
+        mask = ~np.any(
+            np.all(lattice[:, None] == self.vacancies[None, :], axis=2), axis=1
         )
+        self.atoms = np.ascontiguousarray(lattice[mask], dtype=np.int32)
 
         # lookup table for finding the nearest neighbors of a site
         # the 6 nn are divided in 3 groups
@@ -82,39 +82,22 @@ class MoS2MC:
             -1, 2
         )
 
-    def init_cartesian_lattice(self) -> NDArray[np.float64]:
-        """
-        Construct an array with shape (<number of sites>, 3). Each row stores
-        the cartesian positions of one lattice site. This also includes the
-        vacant sites; use get_cartesian_atom_positions) for the atomic
-        positions at the current state of the simulation. The order of sites is
-        as follows: First, the nx sites with y_idx=0 with increasing x_idx,
-        then the nx sites with y_idx=1 and so on.
-        """
-        positions = np.zeros((self.nx * self.ny, 3), dtype=np.float64)
-        i = 0
-        for y_idx in range(self.ny):
-            for x_idx in range(self.nx):
-                positions[i, :2] = (
-                    x_idx * self.unit_vectors[:, 0] + y_idx * self.unit_vectors[:, 1]
-                )
-                i += 1
-        return positions
-
-    def site_idx2cartesian_idx(self, site: NDArray[np.int32]) -> np.int32:
-        """
-        Convert the 2d index of sites into a 1d index used to access the
-        cartesian lattice positions (self.cartesian_lattice).
-        """
-        return self.nx * site[1] + site[0]
+        # initialze further class attributes
+        self.njumps = np.int32(0)  # number of jumps
 
     def get_cartesian_atom_positions(self) -> NDArray[np.float64]:
         """
         Return the cartesian positions of all atoms at the current state of the
         simulation as a numpy array of shape (<number of atoms>, 3).
         """
-        inds = [self.site_idx2cartesian_idx(site) for site in self.vacancies]
-        return np.delete(self.cartesian_lattice, inds, axis=0)
+        positions = np.zeros((len(self.atoms), 3), dtype=np.float64)
+        i = 0
+        for x_idx, y_idx in self.atoms:
+            positions[i, :2] = (
+                x_idx * self.unit_vectors[:, 0] + y_idx * self.unit_vectors[:, 1]
+            )
+            i += 1
+        return positions
 
     def get_cartesian_vacancy_positions(self) -> NDArray[np.float64]:
         """
@@ -205,7 +188,7 @@ class MoS2MC:
         """
         # randomly select a vacancy to jump (maybe)
         vac_idx = np.random.randint(len(self.vacancies))
-        this_site = self.vacancies[vac_idx]
+        this_site = self.vacancies[vac_idx].copy()
         # randomly select the direction of the jump
         dir_idx = np.random.randint(len(self.nearest_neighbor_offsets))
         # save the nearest neaghbor sites in that direction
@@ -217,22 +200,26 @@ class MoS2MC:
         for i, d in enumerate(nn_directions):
             nn_sites[i] = self.apply_pbc(this_site + d)
             vacant_check[i] = self.is_vacant(nn_sites[i])
+        # print("atoms", self.atoms)
         # check if a jump is possible
+        do_jump = False
         if vacant_check[0] and not vacant_check[1]:
             # vacancy jumps from this_site to nn[1]
             assisting_direction = nn_directions[0]
             destination_site = nn_sites[1]
-            if self.check_line_dissociation(
+            do_jump = self.check_line_dissociation(
                 this_site=this_site, assisting_site_direction=assisting_direction
-            ):
-                self.vacancies[vac_idx] = destination_site
-                self.njumps += 1
+            )
         elif vacant_check[1] and not vacant_check[0]:
             # vacancy jumps from this_site to nn[0]
             assisting_direction = nn_directions[1]
             destination_site = nn_sites[0]
-            if self.check_line_dissociation(
+            do_jump = self.check_line_dissociation(
                 this_site=this_site, assisting_site_direction=assisting_direction
-            ):
-                self.vacancies[vac_idx] = destination_site
-                self.njumps += 1
+            )
+        if do_jump:
+            # update the atom and vacancy indices
+            self.vacancies[vac_idx] = destination_site
+            atom_idx = find_row_index(arr=self.atoms, row=destination_site)
+            self.atoms[atom_idx] = this_site
+            self.njumps += 1

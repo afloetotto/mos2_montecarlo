@@ -26,7 +26,11 @@ def write_xyz(
                 f.write(f"S {pos[0]:.8f} {pos[1]:.8f} {pos[2]:.8f}\n")
 
 
-def write_frame_to_xyz(filename: Union[str, PathLike], frame: npt.NDArray[np.float64]):
+def write_frame_to_xyz(
+    filename: Union[str, PathLike],
+    atom_positions: npt.NDArray[np.float64],
+    vacancy_positions,
+):
     """
     Write atomic positions to an XYZ file, assuming all atoms are sulfur. This
     appends the given frame to the end of the file. If the file does not exist
@@ -37,8 +41,10 @@ def write_frame_to_xyz(filename: Union[str, PathLike], frame: npt.NDArray[np.flo
         frame (np.ndarray): Positions in an array with shape (N, 3).
     """
     with open(filename, "a") as f:
-        num_atoms = frame.shape[0]
+        num_atoms = len(atom_positions) + len(vacancy_positions)
         f.write(f"{num_atoms}\n")
         f.write("frame from Monte-Carlo simulation\n")
-        for pos in frame:
+        for pos in atom_positions:
             f.write(f"S {pos[0]:.8f} {pos[1]:.8f} {pos[2]:.8f}\n")
+        for pos in vacancy_positions:
+            f.write(f"V {pos[0]:.8f} {pos[1]:.8f} {pos[2]:.8f}\n")
