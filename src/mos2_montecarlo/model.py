@@ -2,6 +2,15 @@ import numpy as np
 from numpy.typing import NDArray
 
 
+def find_row_index(arr: NDArray, row: NDArray) -> np.int32:
+    """
+    Find the index of a given row in an array.
+    """
+    matches = np.all(arr == row, axis=1)
+    index = np.where(matches)[0][0]
+    return np.int32(index)
+
+
 class MoS2MC:
     def __init__(
         self,
@@ -166,10 +175,9 @@ class MoS2MC:
             bool: Wether to perform the jump (True: jump / False: do not jump)
         """
         # find the index of the assisting_site_direction in the lookup table
-        comp = np.empty(len(self.nearest_neighbor_offsets_flat), dtype=np.bool_)
-        for i, d in enumerate(self.nearest_neighbor_offsets_flat):
-            comp[i] = np.all(assisting_site_direction == d)
-        dir_ind = np.where(comp)[0][0]
+        dir_ind = find_row_index(
+            arr=self.nearest_neighbor_offsets_flat, row=assisting_site_direction
+        )
         # find the 3 sites at the hexagon corners opposite the assisting site
         # and check if they are vacant
         vacancy_check = np.empty(3, dtype=np.bool_)

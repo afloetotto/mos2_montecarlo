@@ -11,7 +11,7 @@ cell = np.array(  # 2d unit cell used to calculate cartesian positions of atoms
     ]
 )
 # setup indices for a straight line of vacancies
-nvac = 6
+nvac = 4
 initial_vacancies = np.zeros((nvac, 2), dtype=np.int32)
 initial_vacancies[:, 0] = 3
 initial_vacancies[:, 1] = range(3, 3 + nvac)
@@ -34,7 +34,7 @@ for file in [atom_trajectory_file, vacancy_trajectory_file]:
         os.remove(file)
 
 # run the simulation for n_step steps and save the positions at every n_skip th step
-n_steps = 1000
+n_steps = 10000
 n_skip = 10
 for i in range(n_steps):
     if i % n_skip == 0:
