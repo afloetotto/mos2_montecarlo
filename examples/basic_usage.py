@@ -21,7 +21,7 @@ MCmodel = MoS2MC(
     ny=10,  # number of sites in y
     initial_vacancies=initial_vacancies,
     unit_vectors=cell,
-    dissociation_probabilty=0.5,  # probility for a jump that dissociates a vacancy line
+    dissociation_probabilty=0,  # probility for a jump that dissociates a vacancy line
 )
 print("initial vacancy positions:", MCmodel.vacancies)
 

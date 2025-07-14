@@ -1,8 +1,6 @@
 import numpy as np
 from numpy.typing import NDArray
 
-# from numba.experimental import jitclass
-
 
 class MoS2MC:
     def __init__(
@@ -212,7 +210,7 @@ class MoS2MC:
         vacant_check = [self.is_vacant(site) for site in nn_sites]
         # check if a jump is possible
         if vacant_check[0] and not vacant_check[1]:
-            # vacancy jumps from site0 to nn[1]
+            # vacancy jumps from this_site to nn[1]
             assisting_direction = nn_directions[0]
             destination_site = nn_sites[1]
             if self.check_line_dissociation(
@@ -221,7 +219,7 @@ class MoS2MC:
                 self.vacancies[vac_idx] = destination_site
                 self.njumps += 1
         elif vacant_check[1] and not vacant_check[0]:
-            # vacancy jumps from site0 to nn[0]
+            # vacancy jumps from this_site to nn[0]
             assisting_direction = nn_directions[1]
             destination_site = nn_sites[0]
             if self.check_line_dissociation(
