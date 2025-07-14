@@ -10,16 +10,22 @@ cell = np.array(  # 2d unit cell used to calculate cartesian positions of atoms
         [1.59658, 2.76535],
     ]
 )
+# setup indices for a straight line of vacancies
+nvac = 4
+initial_vacancies = np.zeros((nvac, 2), dtype=np.int32)
+initial_vacancies[:, 0] = 3
+initial_vacancies[:, 1] = range(3, 3 + nvac)
+# initialize the model
 MCmodel = MoS2MC(
     nx=10,  # number of sites in x
     ny=10,  # number of sites in y
-    initial_vacancies=[(4, y_ind) for y_ind in range(3, 7)],
+    initial_vacancies=initial_vacancies,
     unit_vectors=cell,
-    dissociation_probabilty=0,
+    dissociation_probabilty=0,  # probility for a jump that dissociates a vacancy line
 )
 print("initial vacancy positions:", MCmodel.vacancies)
 
-# define files to save the trajectory
+# define files to save the trajectory to
 atom_trajectory_file = "atom_trajectory.xyz"
 vacancy_trajectory_file = "vacancy_trajectory.xyz"
 # delete trajectory files if they already exist
@@ -28,7 +34,7 @@ for file in [atom_trajectory_file, vacancy_trajectory_file]:
         os.remove(file)
 
 # run the simulation for n_step steps and save the positions at every n_skip th step
-n_steps = 10000
+n_steps = 1000
 n_skip = 10
 for i in range(n_steps):
     if i % n_skip == 0:
