@@ -22,8 +22,9 @@ The simulation is performed on a lattice with dimensions nx × ny. Each site on 
 To define the initial state, vacancies positions are specified as a list of these 2D indices.
 The simulation advances by calling the `mc_step()` class method, which performs a single Monte Carlo step.
 
-At every `n_skip` th step the current positions of atoms and vacancies are appended to a trajectory file in the XYZ format.
-If the trajectory files already exist before the start of the simulation, the old trajectories are deleted by this script before writing the new trajectories to the files.
+At every `n_skip` th step the current cartesian positions of atoms and vacancies are appended to a trajectory file in the XYZ format.
+Atoms are annotated with "S" and vacancies with "V".
+If the trajectory file already exists before the start of the simulation, the old trajectories are deleted by this script before writing the new trajectories to the files.
 Remove that part of the script if you want to save consecutive simulations to the same file.
 
 ```python
@@ -39,22 +40,26 @@ cell = np.array(  # 2d unit cell used to calculate cartesian positions of atoms
         [1.59658, 2.76535],
     ]
 )
+# setup indices for a straight line of vacancies
+nvac = 4
+initial_vacancies = np.zeros((nvac, 2), dtype=np.int32)
+initial_vacancies[:, 0] = 3
+initial_vacancies[:, 1] = range(3, 3 + nvac)
+# initialize the model
 MCmodel = MoS2MC(
     nx=10,  # number of sites in x
     ny=10,  # number of sites in y
-    initial_vacancies=[(4, y_ind) for y_ind in range(3, 7)],
+    initial_vacancies=initial_vacancies,
     unit_vectors=cell,
-    dissociation_probabilty=0,
+    dissociation_probabilty=1,  # probility for a jump that dissociates a vacancy line
 )
 print("initial vacancy positions:", MCmodel.vacancies)
 
-# define files to save the trajectory
-atom_trajectory_file = "atom_trajectory.xyz"
-vacancy_trajectory_file = "vacancy_trajectory.xyz"
-# delete trajectory files if they already exist
-for file in [atom_trajectory_file, vacancy_trajectory_file]:
-    if os.path.isfile(file):
-        os.remove(file)
+# define file to save the trajectory to
+trajectory_file = "trajectory_basic_usage.xyz"
+# delete trajectory file if they already exist
+if os.path.isfile(trajectory_file):
+    os.remove(trajectory_file)
 
 # run the simulation for n_step steps and save the positions at every n_skip th step
 n_steps = 10000
@@ -62,11 +67,9 @@ n_skip = 10
 for i in range(n_steps):
     if i % n_skip == 0:
         write_frame_to_xyz(
-            filename=atom_trajectory_file, frame=MCmodel.get_cartesian_atom_positions()
-        )
-        write_frame_to_xyz(
-            filename=vacancy_trajectory_file,
-            frame=MCmodel.get_cartesian_vacancy_positions(),
+            filename=trajectory_file,
+            atom_positions=MCmodel.get_cartesian_atom_positions(),
+            vacancy_positions=MCmodel.get_cartesian_vacancy_positions(),
         )
     MCmodel.mc_step()
 print(f"number of jumps after {n_steps} MC steps:", MCmodel.njumps)
