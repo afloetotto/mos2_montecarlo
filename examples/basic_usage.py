@@ -6,8 +6,8 @@ from mos2_montecarlo.tools import write_frame_to_xyz
 # setup the Monte-Carlo model
 cell = np.array(  # 2d unit cell used to calculate cartesian positions of atoms
     [
-        [3.19315, 0.0],
         [1.59658, 2.76535],
+        [3.19315, 0.0],
     ]
 )
 # setup indices for a straight line of vacancies
@@ -21,7 +21,7 @@ MCmodel = MoS2MC(
     ny=10,  # number of sites in y
     initial_vacancies=initial_vacancies,
     unit_vectors=cell,
-    dissociation_probabilty=1,  # probility for a jump that dissociates a vacancy line
+    dissociation_probabilty=0,  # probility for a jump that dissociates a vacancy line
 )
 print("initial vacancy positions:", MCmodel.vacancies)
 
@@ -33,7 +33,7 @@ if os.path.isfile(trajectory_file):
 
 # run the simulation for n_step steps and save the positions at every n_skip th step
 n_steps = 1000
-n_skip = 1
+n_skip = 10
 for i in range(n_steps):
     if i % n_skip == 0:
         write_frame_to_xyz(

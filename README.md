@@ -39,8 +39,8 @@ from mos2_montecarlo.tools import write_frame_to_xyz
 # setup the Monte-Carlo model
 cell = np.array(  # 2d unit cell used to calculate cartesian positions of atoms
     [
-        [3.19315, 0.0],
         [1.59658, 2.76535],
+        [3.19315, 0.0],
     ]
 )
 # setup indices for a straight line of vacancies

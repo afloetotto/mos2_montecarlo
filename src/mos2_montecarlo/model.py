@@ -56,12 +56,16 @@ class MoS2MC:
                 "periodic boundary conditions to the list of initial vacancies"
             )
 
-        # initialize a list of indices for atoms
+        # initialize a list of atoms positions in 2d indices
         lattice = np.indices((nx, ny)).reshape(2, -1).T
         mask = ~np.any(
             np.all(lattice[:, None] == self.vacancies[None, :], axis=2), axis=1
         )
         self.atoms = np.ascontiguousarray(lattice[mask], dtype=np.int32)
+
+        # initialize a 2d look up table containing the atom/vacancy of site ix, iy
+        # Vacancy indices are negative; the absolute values of the indices range from 0 to n_sites
+        self.index_lookup = self.init_site_lookup_table()
 
         # lookup table for finding the nearest neighbors of a site
         # the 6 nn are divided in 3 groups
@@ -84,6 +88,18 @@ class MoS2MC:
 
         # initialze further class attributes
         self.njumps = np.int32(0)  # number of jumps
+
+    def init_site_lookup_table(self) -> NDArray[np.int32]:
+        """
+        Initialize a 2d array with shape (nx, ny). The element (ix, iy)
+        contaings the index of the atom/vacancy at that site.
+        """
+        lattice = np.empty((self.nx, self.ny), dtype=np.int32)
+        for i, site in enumerate(self.atoms):
+            lattice[*site] = i
+        for i, site in enumerate(self.vacancies):
+            lattice[*site] = -i
+        return lattice
 
     def get_cartesian_atom_positions(self) -> NDArray[np.float64]:
         """
@@ -200,7 +216,6 @@ class MoS2MC:
         for i, d in enumerate(nn_directions):
             nn_sites[i] = self.apply_pbc(this_site + d)
             vacant_check[i] = self.is_vacant(nn_sites[i])
-        # print("atoms", self.atoms)
         # check if a jump is possible
         do_jump = False
         if vacant_check[0] and not vacant_check[1]:
@@ -219,7 +234,9 @@ class MoS2MC:
             )
         if do_jump:
             # update the atom and vacancy indices
-            self.vacancies[vac_idx] = destination_site
-            atom_idx = find_row_index(arr=self.atoms, row=destination_site)
-            self.atoms[atom_idx] = this_site
             self.njumps += 1
+            self.vacancies[vac_idx] = destination_site
+            atom_idx = self.index_lookup[*destination_site].copy()
+            self.atoms[atom_idx] = this_site
+            self.index_lookup[*destination_site] = self.index_lookup[*this_site].copy()
+            self.index_lookup[*this_site] = atom_idx
