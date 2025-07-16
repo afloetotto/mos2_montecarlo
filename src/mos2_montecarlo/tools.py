@@ -1,11 +1,11 @@
 from os import PathLike
 from typing import Union
-import numpy.typing as npt
+from numpy.typing import NDArray
 import numpy as np
 
 
 def write_xyz(
-    filename: Union[str, PathLike], positions_list: list[npt.NDArray[np.float64]]
+    filename: Union[str, PathLike], positions_list: list[NDArray[np.float64]]
 ):
     """
     Write atomic positions to an XYZ file, assuming all atoms are sulfur.
@@ -28,7 +28,7 @@ def write_xyz(
 
 def write_frame_to_xyz(
     filename: Union[str, PathLike],
-    atom_positions: npt.NDArray[np.float64],
+    atom_positions: NDArray[np.float64],
     vacancy_positions,
 ):
     """
@@ -48,3 +48,19 @@ def write_frame_to_xyz(
             f.write(f"S {pos[0]:.8f} {pos[1]:.8f} {pos[2]:.8f}\n")
         for pos in vacancy_positions:
             f.write(f"V {pos[0]:.8f} {pos[1]:.8f} {pos[2]:.8f}\n")
+
+
+def initialize_random_vacancies(
+    nx: int, ny: int, num_vacancies: int
+) -> np.typing.NDArray[np.int32]:
+    assert num_vacancies <= nx * ny
+
+    # Generate all possible (x, y) pairs
+    all_indices = np.array([(x, y) for x in range(nx) for y in range(ny)])
+
+    # Randomly choose without replacement (-> unique vacancy positions)
+    chosen_indices = all_indices[
+        np.random.choice(all_indices.shape[0], num_vacancies, replace=False)
+    ]
+
+    return np.ascontiguousarray(chosen_indices, dtype=np.int32)
