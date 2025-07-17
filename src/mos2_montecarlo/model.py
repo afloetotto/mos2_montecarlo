@@ -96,9 +96,9 @@ class MoS2MC:
         """
         lattice = np.empty((self.nx, self.ny), dtype=np.int32)
         for i, site in enumerate(self.atoms):
-            lattice[*site] = i
+            lattice[tuple(site)] = i
         for i, site in enumerate(self.vacancies):
-            lattice[*site] = -i
+            lattice[tuple(site)] = -i
         return lattice
 
     def get_cartesian_atom_positions(self) -> NDArray[np.float64]:
@@ -236,7 +236,9 @@ class MoS2MC:
             # update the atom and vacancy indices
             self.njumps += 1
             self.vacancies[vac_idx] = destination_site
-            atom_idx = self.index_lookup[*destination_site].copy()
+            atom_idx = self.index_lookup[tuple(destination_site)].copy()
             self.atoms[atom_idx] = this_site
-            self.index_lookup[*destination_site] = self.index_lookup[*this_site].copy()
-            self.index_lookup[*this_site] = atom_idx
+            self.index_lookup[tuple(destination_site)] = self.index_lookup[
+                tuple(this_site)
+            ].copy()
+            self.index_lookup[tuple(this_site)] = atom_idx
