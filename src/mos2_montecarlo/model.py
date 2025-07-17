@@ -240,17 +240,23 @@ class MoS2MC:
             assisting_direction = nn_directions[0]
             destination_site = nn_sites[1]
             destination_site_wrapped = nn_sites_wrapped[1]
-            do_jump = self.check_line_dissociation(
-                this_site=this_site, assisting_site_direction=assisting_direction
-            )
+            if self.dissociation_probability != 1:
+                do_jump = self.check_line_dissociation(
+                    this_site=this_site, assisting_site_direction=assisting_direction
+                )
+            else:
+                do_jump = True
         elif vacant_check[1] and not vacant_check[0]:
             # vacancy jumps from this_site to nn[0]
             assisting_direction = nn_directions[1]
             destination_site = nn_sites[0]
             destination_site_wrapped = nn_sites_wrapped[0]
-            do_jump = self.check_line_dissociation(
-                this_site=this_site, assisting_site_direction=assisting_direction
-            )
+            if self.dissociation_probability != 1:
+                do_jump = self.check_line_dissociation(
+                    this_site=this_site, assisting_site_direction=assisting_direction
+                )
+            else:
+                do_jump = True
         if do_jump:
             # update the atom and vacancy indices
             self.njumps += 1
