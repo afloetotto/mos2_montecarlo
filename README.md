@@ -14,9 +14,6 @@ pip install -e .
 
 This package is still work in progress.
 Using pip's editable installation, you can directly access new versions just by calling `git pull` in the source code directory.
-The main branch of this repository contains a cython implementation which runs considerably faster than python.
-During the simulation the code will be compiled using a locally installed c compiler.
-If you do not have a c compiler you can clone a python implementation from the branch "pure_python" and install that one.
 
 ## Basic Usage
 The following script demonstrates how to initialize the Monte Carlo model provided by this package and run a simulation.

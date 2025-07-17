@@ -12,6 +12,18 @@ def find_row_index(arr: NDArray, row: NDArray) -> np.int32:
 
 
 class MoS2MC:
+    """
+    Main class to run Monte-Carlo simulations.
+    After initialization, a single Monte-Carlo step can be performed by calling
+    the `mc_step()` method.
+    The methods `get_cartesian_atom_positions` and
+    `get_cartesian_vacancy_positions()` return the current positions for atoms
+    and vacancies in the unwrapped convention (i.e. not wrapped back to the
+    first unit cell to easily analyse the actual trajectory of an atom/a
+    vacancy).
+    The attribute njumps stores the number of jumps during the simulation.
+    """
+
     def __init__(
         self,
         nx: int,
@@ -55,6 +67,8 @@ class MoS2MC:
                 "There are duplicate vacancies after applying "
                 "periodic boundary conditions to the list of initial vacancies"
             )
+        # save the unwrapped vacancy indices for nearest neighbor search
+        self.vacancies_wrapped = self.vacancies.copy()
 
         # initialize a list of atoms positions in 2d indices
         lattice = np.indices((nx, ny)).reshape(2, -1).T
@@ -182,8 +196,8 @@ class MoS2MC:
         vacancy_check = np.empty(3, dtype=np.bool_)
         for i, j in enumerate(range(dir_ind - 4, dir_ind - 1)):
             opposite_site_direction = self.nearest_neighbor_offsets_flat[j]
-            opposite_site = self.apply_pbc(this_site + opposite_site_direction)
-            vacancy_check[i] = self.is_vacant(opposite_site)
+            opposite_site_wrapped = self.apply_pbc(this_site + opposite_site_direction)
+            vacancy_check[i] = self.is_vacant(opposite_site_wrapped)
         # check wether the jumping vacancy is part of a vacancy line
         line_check = np.any(vacancy_check)
         if line_check:
@@ -205,6 +219,7 @@ class MoS2MC:
         # randomly select a vacancy to jump (maybe)
         vac_idx = np.random.randint(len(self.vacancies))
         this_site = self.vacancies[vac_idx].copy()
+        this_site_wrapped = self.vacancies_wrapped[vac_idx].copy()
         # randomly select the direction of the jump
         dir_idx = np.random.randint(len(self.nearest_neighbor_offsets))
         # save the nearest neaghbor sites in that direction
@@ -212,16 +227,19 @@ class MoS2MC:
         # check if these nearest neighbor sites are vacant
         nn_directions = self.nearest_neighbor_offsets[dir_idx]
         nn_sites = np.empty((2, 2), dtype=np.int32)
+        nn_sites_wrapped = np.empty((2, 2), dtype=np.int32)
         vacant_check = np.empty(2, dtype=np.bool_)
         for i, d in enumerate(nn_directions):
-            nn_sites[i] = self.apply_pbc(this_site + d)
-            vacant_check[i] = self.is_vacant(nn_sites[i])
+            nn_sites[i] = this_site + d
+            nn_sites_wrapped[i] = self.apply_pbc(this_site + d)
+            vacant_check[i] = self.is_vacant(nn_sites_wrapped[i])
         # check if a jump is possible
         do_jump = False
         if vacant_check[0] and not vacant_check[1]:
             # vacancy jumps from this_site to nn[1]
             assisting_direction = nn_directions[0]
             destination_site = nn_sites[1]
+            destination_site_wrapped = nn_sites_wrapped[1]
             do_jump = self.check_line_dissociation(
                 this_site=this_site, assisting_site_direction=assisting_direction
             )
@@ -229,6 +247,7 @@ class MoS2MC:
             # vacancy jumps from this_site to nn[0]
             assisting_direction = nn_directions[1]
             destination_site = nn_sites[0]
+            destination_site_wrapped = nn_sites_wrapped[0]
             do_jump = self.check_line_dissociation(
                 this_site=this_site, assisting_site_direction=assisting_direction
             )
@@ -236,9 +255,10 @@ class MoS2MC:
             # update the atom and vacancy indices
             self.njumps += 1
             self.vacancies[vac_idx] = destination_site
-            atom_idx = self.index_lookup[tuple(destination_site)].copy()
+            self.vacancies_wrapped[vac_idx] = destination_site_wrapped
+            atom_idx = self.index_lookup[tuple(destination_site_wrapped)].copy()
             self.atoms[atom_idx] = this_site
-            self.index_lookup[tuple(destination_site)] = self.index_lookup[
-                tuple(this_site)
+            self.index_lookup[tuple(destination_site_wrapped)] = self.index_lookup[
+                tuple(this_site_wrapped)
             ].copy()
-            self.index_lookup[tuple(this_site)] = atom_idx
+            self.index_lookup[tuple(this_site_wrapped)] = atom_idx
