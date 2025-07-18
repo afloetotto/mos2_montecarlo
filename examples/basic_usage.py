@@ -21,7 +21,7 @@ MCmodel = MoS2MC(
     ny=10,  # number of sites in y
     initial_vacancies=initial_vacancies,
     unit_vectors=cell,
-    dissociation_probabilty=0,  # probility for a jump that dissociates a vacancy line
+    dissociation_probabilty=1,  # propability for a jump that dissociates a vacancy line
 )
 print("initial vacancy positions:", MCmodel.vacancies)
 
@@ -31,9 +31,11 @@ trajectory_file = "trajectory_basic_usage.xyz"
 if os.path.isfile(trajectory_file):
     os.remove(trajectory_file)
 
-# run the simulation for n_step steps and save the positions at every n_skip th step
-n_steps = 1000
-n_skip = 10
+# run the simulation for n_step iterations and save the positions at every n_skip th iteration
+# using the number of sweeps as time unit
+n_sweeps = 1000
+n_steps = n_sweeps * nvac
+n_skip = 10 * nvac
 for i in range(n_steps):
     if i % n_skip == 0:
         write_frame_to_xyz(
@@ -42,5 +44,5 @@ for i in range(n_steps):
             vacancy_positions=MCmodel.get_cartesian_vacancy_positions(),
         )
     MCmodel.mc_step()
-print(f"number of jumps after {n_steps} MC steps:", MCmodel.njumps)
+print(f"number of jumps after {n_sweeps} MC sweeps:", MCmodel.njumps)
 print("final vacancy positions:", MCmodel.vacancies)

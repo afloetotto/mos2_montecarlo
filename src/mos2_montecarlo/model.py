@@ -254,8 +254,6 @@ class MoS2MC:
         # making sure to apply the periodic boundary conditions
         # check if these nearest neighbor sites are vacant
         nn_directions = self.nearest_neighbor_offsets[dir_idx]
-        print("--------------------------------------")
-        print(nn_directions)
         nn_sites = np.empty((2, 2), dtype=np.int32)
         nn_sites_wrapped = np.empty((2, 2), dtype=np.int32)
         vacant_check = np.empty(2, dtype=np.bool_)
@@ -286,7 +284,6 @@ class MoS2MC:
             else:
                 do_jump = True
         if do_jump:
-            print("do jump")
             self.njumps += 1
             # calculate new sites for vacancy atom
             new_vacancy_pos = self.vacancies[vac_idx] + destination_direction

@@ -31,7 +31,7 @@ Remove that part of the script if you want to save consecutive simulations to th
 import os
 import numpy as np
 from mos2_montecarlo.model import MoS2MC
-from mos2_montecarlo.tools import write_frame_to_xyz
+from mos2_montecarlo.tools import write_frame_to_xyz, initialize_random_vacancies
 
 # setup the Monte-Carlo model
 cell = np.array(  # 2d unit cell used to calculate cartesian positions of atoms
@@ -41,22 +41,22 @@ cell = np.array(  # 2d unit cell used to calculate cartesian positions of atoms
     ]
 )
 # setup indices for a straight line of vacancies
-nvac = 4
-initial_vacancies = np.zeros((nvac, 2), dtype=np.int32)
-initial_vacancies[:, 0] = 3
-initial_vacancies[:, 1] = range(3, 3 + nvac)
+nx, ny = 15, 15
+vacancy_density = 15  # in %
+num_vacancies = int(nx * ny * vacancy_density / 100)
+print(f"initializing {num_vacancies} vacancies on random sites")
+initial_vacancies = initialize_random_vacancies(nx, ny, num_vacancies=num_vacancies)
 # initialize the model
 MCmodel = MoS2MC(
-    nx=10,  # number of sites in x
-    ny=10,  # number of sites in y
+    nx=nx,  # number of sites in x
+    ny=ny,  # number of sites in y
     initial_vacancies=initial_vacancies,
     unit_vectors=cell,
-    dissociation_probabilty=1,  # probility for a jump that dissociates a vacancy line
+    dissociation_probabilty=1,  # propability for a jump that dissociates a vacancy line
 )
-print("initial vacancy positions:", MCmodel.vacancies)
 
 # define file to save the trajectory to
-trajectory_file = "trajectory_basic_usage.xyz"
+trajectory_file = f"random_density_{int(vacancy_density)}.xyz"
 # delete trajectory file if they already exist
 if os.path.isfile(trajectory_file):
     os.remove(trajectory_file)
@@ -70,8 +70,9 @@ for i in range(n_steps):
             filename=trajectory_file,
             atom_positions=MCmodel.get_cartesian_atom_positions(),
             vacancy_positions=MCmodel.get_cartesian_vacancy_positions(),
+            # atom_positions=MCmodel.get_cartesian_atom_positions_wrapped(),
+            # vacancy_positions=MCmodel.get_cartesian_vacancy_positions_wrapped(),
         )
     MCmodel.mc_step()
 print(f"number of jumps after {n_steps} MC steps:", MCmodel.njumps)
-print("final vacancy positions:", MCmodel.vacancies)
 ```
