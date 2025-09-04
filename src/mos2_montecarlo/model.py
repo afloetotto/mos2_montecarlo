@@ -1,3 +1,4 @@
+from typing import Tuple
 import numpy as np
 from numpy.typing import NDArray
 
@@ -158,13 +159,32 @@ class MoS2MC:
             i += 1
         return positions
 
-    def get_additional_layers_positions(self) -> NDArray[np.float64]:
+    def get_additional_layers_positions(
+        self,
+        bottom_S_basis_vector: NDArray[np.float64],
+        Mo_basis_vector: NDArray[np.float64],
+    ) -> Tuple[NDArray[np.float64], list[str]]:
         """
-        Save the Mo and the second S layer to a xyz file. Software such as vmd can
-        be used to overlay the resulting file with the file saved by
-        write_frame_to_xyz() containing the S layer of interest to show the whole
-        MoS2 structure.
+        Get the positions of the Mo and the second S layer. These positions can
+        be saved to a xyz file using mos2_montecarlo.tools.write_xyz().
+        Software such as vmd can be used to overlay the resulting file
+        with the file saved by mos2_montecarlo.tools.write_frame_to_xyz()
+        containing the S layer of interest to show the whole MoS2 structure.
         """
+        bottom_S_positions = np.zeros((self.nx * self.ny, 3), dtype=np.float64)
+        Mo_positions = np.zeros((self.nx * self.ny, 3), dtype=np.float64)
+        i = 0
+        for ix in range(self.nx):
+            for iy in range(self.ny):
+                top_S_positions = np.zeros(3)
+                top_S_positions[:2] = (
+                    ix * self.unit_vectors[0, :] + iy * self.unit_vectors[1, :]
+                )
+                bottom_S_positions[i] = top_S_positions + bottom_S_basis_vector
+                Mo_positions[i] = top_S_positions + Mo_basis_vector
+                i += 1
+        labels = ["S"] * len(bottom_S_positions) + ["Mo"] * len(Mo_positions)
+        return np.vstack((bottom_S_positions, Mo_positions)), labels
 
     def get_cartesian_vacancy_positions(self) -> NDArray[np.float64]:
         """

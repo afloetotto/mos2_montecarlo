@@ -1,7 +1,7 @@
 import os
 import numpy as np
 from mos2_montecarlo.model import MoS2MC
-from mos2_montecarlo.tools import write_frame_to_xyz
+from mos2_montecarlo.tools import write_frame_to_xyz, write_xyz
 
 # setup the Monte-Carlo model
 cell = np.array(  # 2d unit cell used to calculate cartesian positions of atoms
@@ -46,3 +46,10 @@ for i in range(n_steps):
     MCmodel.mc_step()
 print(f"number of jumps after {n_sweeps} MC sweeps:", MCmodel.njumps)
 print("final vacancy positions:", MCmodel.vacancies)
+
+# save a xyz file with the Mo layer and the bottom S layer to overlay with the trajectory in vmd
+additional_atoms, labels = MCmodel.get_additional_layers_positions(
+    Mo_basis_vector=np.array([-1.59575, -0.92131, -1.55351]),
+    bottom_S_basis_vector=np.array([1.87000e-03, 1.07000e-03, -3.10771]),
+)
+write_xyz("bottom_layers.xyz", [additional_atoms], labels)

@@ -5,7 +5,9 @@ import numpy as np
 
 
 def write_xyz(
-    filename: Union[str, PathLike], positions_list: list[NDArray[np.float64]]
+    filename: Union[str, PathLike],
+    positions_list: list[NDArray[np.float64]],
+    labels: Union[None, list[str]] = None,
 ):
     """
     Write atomic positions to an XYZ file, assuming all atoms are sulfur.
@@ -16,14 +18,17 @@ def write_xyz(
     Parameters:
         filename (str): Output file name.
         positions_list (list of np.ndarray): Each array has shape (N, 3), one per frame.
+        labels: List of strings with length N containing the elemental symbol of each atom. If not supplied all atoms are assumed to be S atoms.
     """
+    if labels == None:
+        labels = ["S"] * len(positions_list[0])
     with open(filename, "w") as f:
         for frame in positions_list:
             num_atoms = frame.shape[0]
             f.write(f"{num_atoms}\n")
             f.write("frame from Monte-Carlo simulation\n")
-            for pos in frame:
-                f.write(f"S {pos[0]:.8f} {pos[1]:.8f} {pos[2]:.8f}\n")
+            for pos, label in zip(frame, labels):
+                f.write(f"{label} {pos[0]:.8f} {pos[1]:.8f} {pos[2]:.8f}\n")
 
 
 def write_frame_to_xyz(
