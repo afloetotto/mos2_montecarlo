@@ -31,7 +31,7 @@ Remove that part of the script if you want to save consecutive simulations to th
 import os
 import numpy as np
 from mos2_montecarlo.model import MoS2MC
-from mos2_montecarlo.tools import write_frame_to_xyz, initialize_random_vacancies
+from mos2_montecarlo.tools import write_frame_to_xyz, write_xyz, initialize_random_vacancies
 
 # setup the Monte-Carlo model
 cell = np.array(  # 2d unit cell used to calculate cartesian positions of atoms
@@ -40,12 +40,13 @@ cell = np.array(  # 2d unit cell used to calculate cartesian positions of atoms
         [3.19315, 0.0],
     ]
 )
-# setup indices for a straight line of vacancies
+# setup indices for a random distribution of vacancies
 nx, ny = 15, 15
 vacancy_density = 15  # in %
 num_vacancies = int(nx * ny * vacancy_density / 100)
 print(f"initializing {num_vacancies} vacancies on random sites")
 initial_vacancies = initialize_random_vacancies(nx, ny, num_vacancies=num_vacancies)
+
 # initialize the model
 MCmodel = MoS2MC(
     nx=nx,  # number of sites in x
