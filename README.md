@@ -75,4 +75,16 @@ for i in range(n_steps):
         )
     MCmodel.mc_step()
 print(f"number of jumps after {n_steps} MC steps:", MCmodel.njumps)
+
+# save a xyz file with the Mo layer and the bottom S layer to overlay with the trajectory in vmd
+additional_atoms, labels = MCmodel.get_additional_layers_positions(
+    Mo_basis_vector=np.array([-1.59575, -0.92131, -1.55351]),
+    bottom_S_basis_vector=np.array([1.87000e-03, 1.07000e-03, -3.10771]),
+)
+write_xyz("bottom_layers.xyz", [additional_atoms], labels)
 ```
+
+The last few lines are very optional but can be useful.
+They save a xyz file containing the positions of all Mo atoms and the S atoms in the "other" S layer of a MoS2 sheets.
+These atoms are all stationary during the simulation because vacancies are assumed to only be located in one S layer.
+In programs such as vmd, this xyz can be opened together with the actual simulation trajectory to view the whole MoS2 sheet and not only the S layer of interest.
