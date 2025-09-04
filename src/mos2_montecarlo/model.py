@@ -115,21 +115,6 @@ class MoS2MC:
             lattice[tuple(site)] = -i
         return lattice
 
-    def get_cartesian_atom_positions_wrapped(self) -> NDArray[np.float64]:
-        """
-        Return the cartesian positions of all atoms at the current state of the
-        simulation as a numpy array of shape (<number of atoms>, 3).
-        """
-        positions = np.zeros((len(self.atoms), 3), dtype=np.float64)
-        i = 0
-        atoms_wrapped = [self.apply_pbc(site) for site in self.atoms]
-        for x_idx, y_idx in atoms_wrapped:
-            positions[i, :2] = (
-                x_idx * self.unit_vectors[0, :] + y_idx * self.unit_vectors[1, :]
-            )
-            i += 1
-        return positions
-
     def get_cartesian_vacancy_positions_wrapped(self) -> NDArray[np.float64]:
         """
         Return the cartesian positions of all vacancies at the current state of the
@@ -157,6 +142,29 @@ class MoS2MC:
             )
             i += 1
         return positions
+
+    def get_cartesian_atom_positions_wrapped(self) -> NDArray[np.float64]:
+        """
+        Return the cartesian positions of all atoms at the current state of the
+        simulation as a numpy array of shape (<number of atoms>, 3).
+        """
+        positions = np.zeros((len(self.atoms), 3), dtype=np.float64)
+        i = 0
+        atoms_wrapped = [self.apply_pbc(site) for site in self.atoms]
+        for x_idx, y_idx in atoms_wrapped:
+            positions[i, :2] = (
+                x_idx * self.unit_vectors[0, :] + y_idx * self.unit_vectors[1, :]
+            )
+            i += 1
+        return positions
+
+    def get_additional_layers_positions(self) -> NDArray[np.float64]:
+        """
+        Save the Mo and the second S layer to a xyz file. Software such as vmd can
+        be used to overlay the resulting file with the file saved by
+        write_frame_to_xyz() containing the S layer of interest to show the whole
+        MoS2 structure.
+        """
 
     def get_cartesian_vacancy_positions(self) -> NDArray[np.float64]:
         """
