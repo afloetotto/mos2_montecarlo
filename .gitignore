@@ -5,3 +5,4 @@ src/mos2_montecarlo/__pycache__
 __pycache__
 examples/random_density_20_wrapped.xyz
 examples/random_density_20.xyz
+examples/trajectory_basic_usage.xyz
