@@ -32,7 +32,6 @@ class MoS2MC:
         initial_vacancies: NDArray[np.int32],
         unit_vectors: NDArray[np.float64],
         dissociation_probabilty: float = 1.0,
-        dissociation_buckled_lines: bool = False,
     ) -> None:
         """
         Initialize the Monte-Carlo model
@@ -56,19 +55,15 @@ class MoS2MC:
 
             dissociation_probabilty (float): The propability for a vacancy
             inside (not at the edge) of a vacancy line to move when selected
-            during a MC step.
-
-            dissociation_buckled_lines (bool): If true a vacancy is concider to
-            be inside of a vacancy line even if the line has a 60° kink next to
-            the vacancy. If false only the vacance is conidered only if it is
-            part of a straight line (segment). (default: false)
+            during a MC step. If dissociation_probability=0, vacancy lines
+            will only be ably to rotate and form kinks but can't split up into
+            seperate lines.
         """
         # save parameters as class properties
         self.nx = np.int32(nx)
         self.ny = np.int32(ny)
         self.unit_vectors = np.ascontiguousarray(unit_vectors, dtype=np.float64)
         self.dissociation_probability = np.float64(dissociation_probabilty)
-        self.dissociation_buckled_lines = dissociation_buckled_lines
         # apply pbc to the vacancies
         # make sure that this list always only contains values in the first unit cell
         self.vacancies = np.ascontiguousarray(
@@ -237,22 +232,26 @@ class MoS2MC:
         """
         return bool(np.any(np.all(site == self.vacancies_wrapped, axis=1)))
 
-    def check_buckled_line_dissociation(
+    def check_line_dissociation(
         self,
         this_site: NDArray[np.int32],
         assisting_site_direction: NDArray[np.int32],
+        destination_direction: NDArray[np.int32],
     ) -> bool:
         """
         Check wether the jumping vacancy is part of a line or not. In the
         former case the jump is performed with the propability specified during
         the class initialization. In the latter case the jump is always
-        performed. This function also detects a line when the jumping vacancy
-        is next to a 60° kink in the line.
+        performed. If self.dissociation_probability=0, vacancy lines will only
+        be ably to rotate and form kinks but can't split up into seperate
+        lines.
 
         Args:
             this_site (NDArray[np.int32]): Index of the jumping vacancy
             assisting_site_direction (NDArray[np.int32]): Direction from the
             jumping vacancy towards the assisting vacancy
+            destination_direction (NDArray[np.int32]): Direction in which the
+            vacancy would jump (the difference between the destination site and this_site).
         Returns:
             bool: Wether to perform the jump (True: jump / False: do not jump)
         """
@@ -262,67 +261,25 @@ class MoS2MC:
         )
         # find the 3 sites at the hexagon corners opposite the assisting site
         # and check if they are vacant
-        vacancy_check = np.empty(3, dtype=np.bool_)
+        check = np.empty(3, dtype=np.bool_)
         for i, j in enumerate(range(dir_ind - 4, dir_ind - 1)):
             opposite_site_direction = self.nearest_neighbor_offsets_flat[j]
-            opposite_site_wrapped = self.apply_pbc(this_site + opposite_site_direction)
-            vacancy_check[i] = self.is_vacant(opposite_site_wrapped)
-        # check wether the jumping vacancy is part of a vacancy line
-        line_check = np.any(vacancy_check)
-        if line_check:
-            # the jumping vacancy is part of a line
-            # perform the jump with the specified propability
-            return bool(np.random.rand() < self.dissociation_probability)
-        # the jumping vacancy is not part of a line
-        # always perform the jump
-        return True
-
-    def check_straight_line_dissociation(
-        self,
-        this_site: NDArray[np.int32],
-        assisting_site_direction: NDArray[np.int32],
-    ) -> bool:
-        """
-        Check wether the jumping vacancy is part of a STRAIGHT line or not. In the
-        former case the jump is performed with the propability specified during
-        the class initialization. In the latter case the jump is always
-        performed.
-
-        Args:
-            this_site (NDArray[np.int32]): Index of the jumping vacancy
-            assisting_site_direction (NDArray[np.int32]): Direction from the
-            jumping vacancy towards the assisting vacancy
-        Returns:
-            bool: Wether to perform the jump (True: jump / False: do not jump)
-        """
-        # check if the site "opposite" the assisting site is vacant
-        opposite_site_wrapped = self.apply_pbc(this_site - assisting_site_direction)
-        line_check = self.is_vacant(opposite_site_wrapped)
-        # decide if the jump should take place
-        if line_check:
-            # the jumping vacancy is part of a line
-            # perform the jump with the specified propability
-            return bool(np.random.rand() < self.dissociation_probability)
-        # the jumping vacancy is not part of a line
-        # always perform the jump
-        return True
-
-    def check_line_dissociation(
-        self,
-        this_site: NDArray[np.int32],
-        assisting_site_direction: NDArray[np.int32],
-    ):
-        """
-        Wrapper for self.check_buckled_line_dissociation() and
-        self.check_straight_line_dissociation(). See their documentation.
-        """
-        if self.dissociation_buckled_lines:
-            return self.check_buckled_line_dissociation(
-                this_site, assisting_site_direction
+            opposite_site = this_site + opposite_site_direction
+            opposite_site_wrapped = self.apply_pbc(opposite_site)
+            vacancy_check = self.is_vacant(opposite_site_wrapped)
+            offset = destination_direction - opposite_site_direction
+            adjacency_check = np.any(
+                np.all(self.nearest_neighbor_offsets == offset, axis=-1)
             )
-        return self.check_straight_line_dissociation(
-            this_site, assisting_site_direction
-        )
+            check[i] = vacancy_check and not adjacency_check
+        # check wether the jumping vacancy is part of a vacancy line
+        if np.any(check):
+            # the jumping vacancy is part of a line
+            # perform the jump with the specified propability
+            return bool(np.random.rand() < self.dissociation_probability)
+        # the jumping vacancy is not part of a line
+        # always perform the jump
+        return True
 
     def mc_step(self):
         """
@@ -356,7 +313,9 @@ class MoS2MC:
             destination_direction = nn_directions[1]
             if self.dissociation_probability != 1:
                 do_jump = self.check_line_dissociation(
-                    this_site=this_site, assisting_site_direction=assisting_direction
+                    this_site=this_site,
+                    assisting_site_direction=assisting_direction,
+                    destination_direction=destination_direction,
                 )
             else:
                 do_jump = True
@@ -366,7 +325,9 @@ class MoS2MC:
             destination_direction = nn_directions[0]
             if self.dissociation_probability != 1:
                 do_jump = self.check_line_dissociation(
-                    this_site=this_site, assisting_site_direction=assisting_direction
+                    this_site=this_site,
+                    assisting_site_direction=assisting_direction,
+                    destination_direction=destination_direction,
                 )
             else:
                 do_jump = True
