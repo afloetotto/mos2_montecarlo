@@ -91,3 +91,4 @@ The last few lines are very optional but can be useful.
 They save a xyz file containing the positions of all Mo atoms and the S atoms in the "other" S layer of a MoS2 sheets.
 These atoms are all stationary during the simulation because vacancies are assumed to only be located in one S layer.
 In programs such as vmd, this xyz can be opened together with the actual simulation trajectory to view the whole MoS2 sheet and not only the S layer of interest.
+The examples folder contains a vmd script (.tcl format) that can be used to load a trajectory and the xyz file with the additional layers in one command (e. g. `vmd -e load_multiple_xyz_files.tcl -args trajectory.xyz bottom_layers.xyz`)
