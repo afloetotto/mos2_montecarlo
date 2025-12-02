@@ -232,6 +232,33 @@ class MoS2MC:
         """
         return bool(np.any(np.all(site == self.vacancies_wrapped, axis=1)))
 
+    def check_line_association(
+        self,
+        this_site: NDArray[np.int32],
+        assisting_site_direction: NDArray[np.int32],
+        destination_direction: NDArray[np.int32],
+    ) -> bool:
+        """
+        Check wether the selected jump would connect to vacancy clusters.
+
+        Args:
+            this_site (NDArray[np.int32]): Index of the jumping vacancy
+            assisting_site_direction (NDArray[np.int32]): Direction from the
+            jumping vacancy towards the assisting vacancy
+            destination_direction (NDArray[np.int32]): Direction in which the
+            vacancy would jump (the difference between the destination site and this_site).
+        Returns:
+            bool: Wether to perform the jump (True: jump / False: do not jump)
+        """
+        # check if there is another vacancy "opposite" the assisting or
+        # destination site
+        directions = [-assisting_site_direction, -destination_direction]
+        vacant_check = []
+        for direction in directions:
+            site = self.apply_pbc(this_site + direction)
+            vacant_check.append(self.is_vacant(site))
+        return np.any(vacant_check)
+
     def check_line_dissociation(
         self,
         this_site: NDArray[np.int32],
@@ -239,12 +266,7 @@ class MoS2MC:
         destination_direction: NDArray[np.int32],
     ) -> bool:
         """
-        Check wether the jumping vacancy is part of a line or not. In the
-        former case the jump is performed with the propability specified during
-        the class initialization. In the latter case the jump is always
-        performed. If self.dissociation_probability=0, vacancy lines will only
-        be ably to rotate and form kinks but can't split up into seperate
-        lines.
+        Check wether the selected jump would dissociate/break a vacancy cluster.
 
         Args:
             this_site (NDArray[np.int32]): Index of the jumping vacancy
