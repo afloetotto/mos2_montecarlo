@@ -31,7 +31,9 @@ class MoS2MC:
         ny: int,
         initial_vacancies: NDArray[np.int32],
         unit_vectors: NDArray[np.float64],
-        dissociation_probabilty: float = 1.0,
+        time_step: float,
+        default_rate: float,
+        association_rate: float,
     ) -> None:
         """
         Initialize the Monte-Carlo model
@@ -52,18 +54,13 @@ class MoS2MC:
             array of shape (2, 2). Each vector is one row of the array. This is
             used to construct the cartesian atomic positions and e.g. save them
             in a xyz file.
-
-            dissociation_probabilty (float): The propability for a vacancy
-            inside (not at the edge) of a vacancy line to move when selected
-            during a MC step. If dissociation_probability=0, vacancy lines
-            will only be ably to rotate and form kinks but can't split up into
-            seperate lines.
         """
         # save parameters as class properties
         self.nx = np.int32(nx)
         self.ny = np.int32(ny)
         self.unit_vectors = np.ascontiguousarray(unit_vectors, dtype=np.float64)
-        self.dissociation_probability = np.float64(dissociation_probabilty)
+        self.association_probability = 1 - np.exp(-association_rate * time_step)
+        self.default_probability = 1 - np.exp(-default_rate * time_step)
         # apply pbc to the vacancies
         # make sure that this list always only contains values in the first unit cell
         self.vacancies = np.ascontiguousarray(
@@ -246,18 +243,20 @@ class MoS2MC:
             assisting_site_direction (NDArray[np.int32]): Direction from the
             jumping vacancy towards the assisting vacancy
             destination_direction (NDArray[np.int32]): Direction in which the
-            vacancy would jump (the difference between the destination site and this_site).
+            vacancy would jump (the difference between the destination site and
+            this_site).
         Returns:
-            bool: Wether to perform the jump (True: jump / False: do not jump)
+            bool: True: The jump would associate two vacancy clusters; False:
+            else
         """
         # check if there is another vacancy "opposite" the assisting or
         # destination site
         directions = [-assisting_site_direction, -destination_direction]
-        vacant_check = []
         for direction in directions:
             site = self.apply_pbc(this_site + direction)
-            vacant_check.append(self.is_vacant(site))
-        return np.any(vacant_check)
+            if self.is_vacant(site):
+                return True
+        return False
 
     def check_line_dissociation(
         self,
@@ -273,9 +272,10 @@ class MoS2MC:
             assisting_site_direction (NDArray[np.int32]): Direction from the
             jumping vacancy towards the assisting vacancy
             destination_direction (NDArray[np.int32]): Direction in which the
-            vacancy would jump (the difference between the destination site and this_site).
+            vacancy would jump (the difference between the destination site and
+            this_site).
         Returns:
-            bool: Wether to perform the jump (True: jump / False: do not jump)
+            bool: True: The jump would dissociate a vacancy cluster; False: else
         """
         # find the index of the assisting_site_direction in the lookup table
         dir_ind = find_row_index(
@@ -285,31 +285,58 @@ class MoS2MC:
         # and check if they are vacant
         check = np.empty(3, dtype=np.bool_)
         for i, j in enumerate(range(dir_ind - 4, dir_ind - 1)):
+            # check if the assisting vacancy, jumping vacancy form a connected
+            # cluster with this opposite site
             opposite_site_direction = self.nearest_neighbor_offsets_flat[j]
             opposite_site = this_site + opposite_site_direction
             opposite_site_wrapped = self.apply_pbc(opposite_site)
             vacancy_check = self.is_vacant(opposite_site_wrapped)
+            # check if the cluster stays connected after the jump
             offset = destination_direction - opposite_site_direction
             adjacency_check = np.any(
                 np.all(self.nearest_neighbor_offsets == offset, axis=-1)
             )
             check[i] = vacancy_check and not adjacency_check
-        # check wether the jumping vacancy is part of a vacancy line
-        if np.any(check):
-            # the jumping vacancy is part of a line
-            # perform the jump with the specified propability
-            return bool(np.random.rand() < self.dissociation_probability)
-        # the jumping vacancy is not part of a line
-        # always perform the jump
-        return True
+            return True
+        return False
+
+    def get_jump_probability(
+        self,
+        this_site: NDArray[np.int32],
+        assisting_site_direction: NDArray[np.int32],
+        destination_direction: NDArray[np.int32],
+    ):
+        """
+        Check if the proposed jump would associate two clusters without
+        simultaneously dissociating a cluster. If yes, return the jump
+        probability corresponding to the association rate. If no return the jump
+        probability corresponding to the default rate.
+        """
+        cluster_association = self.check_line_association(
+            this_site=this_site,
+            assisting_site_direction=assisting_site_direction,
+            destination_direction=destination_direction,
+        )
+        if cluster_association:
+            cluster_dissociation = self.check_line_dissociation(
+                this_site=this_site,
+                assisting_site_direction=assisting_site_direction,
+                destination_direction=destination_direction,
+            )
+            if not cluster_dissociation:
+                return self.association_probability
+        return self.default_probability
 
     def mc_step(self):
         """
-        Perform a single Monte-Carlo step.
+        Perform a single Monte-Carlo step (this advances the time by
+        self.time_step / #vacancies).
         The vacancy to jump (potentially) is selected randomly.
         The direction of the jump according is selected randomly from
         self.nearest_neighbor_offsets.
-        A jump is only performed, if the assisting site is vacant.
+        If the assisting site is vacant, the probabilities computed from
+        time_step, default_rate and association_rate are used to accept/deny the
+        jump.
         """
         # randomly select a vacancy to jump (maybe)
         vac_idx = np.random.randint(len(self.vacancies))
@@ -333,27 +360,25 @@ class MoS2MC:
             # vacancy jumps from this_site to nn[1]
             assisting_direction = nn_directions[0]
             destination_direction = nn_directions[1]
-            if self.dissociation_probability != 1:
-                do_jump = self.check_line_dissociation(
-                    this_site=this_site,
-                    assisting_site_direction=assisting_direction,
-                    destination_direction=destination_direction,
-                )
-            else:
-                do_jump = True
+            jump_probability = self.get_jump_probability(
+                this_site=this_site,
+                assisting_site_direction=assisting_direction,
+                destination_direction=destination_direction,
+            )
+
         elif vacant_check[1] and not vacant_check[0]:
             # vacancy jumps from this_site to nn[0]
             assisting_direction = nn_directions[1]
             destination_direction = nn_directions[0]
-            if self.dissociation_probability != 1:
-                do_jump = self.check_line_dissociation(
-                    this_site=this_site,
-                    assisting_site_direction=assisting_direction,
-                    destination_direction=destination_direction,
-                )
-            else:
-                do_jump = True
+            jump_probability = self.get_jump_probability(
+                this_site=this_site,
+                assisting_site_direction=assisting_direction,
+                destination_direction=destination_direction,
+            )
+            do_jump = np.random.rand() < jump_probability
+
         if do_jump:
+            # accept the jump
             self.njumps += 1
             # calculate new sites for vacancy atom
             new_vacancy_pos = self.vacancies[vac_idx] + destination_direction
