@@ -16,6 +16,9 @@ This package is still work in progress.
 Using pip's editable installation, you can directly access new versions just by calling `git pull` in the source code directory.
 
 ## Basic Usage
+To Do: Update usage example according for the Gruber dynamics version of the
+package
+
 The following script demonstrates how to initialize the Monte Carlo model provided by this package and run a simulation.
 
 The simulation is performed on a lattice with dimensions nx × ny. Each site on the lattice is identified by a 2D index (`x_ind`, `y_ind`), where `x_ind` and `y_ind` are integer multiples of the 2D lattice’s primitive unit vectors.
