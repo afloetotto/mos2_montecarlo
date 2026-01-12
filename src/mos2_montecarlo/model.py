@@ -338,7 +338,7 @@ class MoS2MC:
         time_step, default_rate and association_rate are used to accept/deny the
         jump.
         """
-        # randomly select a vacancy to jump (maybe)
+        # randomly select a vacancy to jump (maybe, rejection is possible)
         vac_idx = np.random.randint(len(self.vacancies))
         this_site = self.vacancies[vac_idx].copy()
         # randomly select the direction of the jump
