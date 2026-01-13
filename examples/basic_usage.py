@@ -35,7 +35,6 @@ if os.path.isfile(trajectory_file):
     os.remove(trajectory_file)
 
 # run the simulation for n_step iterations and save the positions at every n_skip th iteration
-# using the number of sweeps as time unit
 t_max = 100  # in ns
 delta_t = 1 / num_vacancies / normilization_rate
 n_steps = int(t_max / delta_t)
