@@ -42,6 +42,7 @@ if os.path.isfile(trajectory_file):
 
 # run the simulation for n_step steps and save the positions at every n_skip th step
 t_max = 1  # in ns
+# average time increment for each step
 delta_t = 1 / num_vacancies / normilization_rate
 n_steps = int(t_max / delta_t)
 n_skip = 100  # every n_skip th step is saved in the xyz files

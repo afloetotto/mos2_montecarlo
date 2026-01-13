@@ -36,18 +36,21 @@ if os.path.isfile(trajectory_file):
 
 # run the simulation for n_step iterations and save the positions at every n_skip th iteration
 t_max = 100  # in ns
+# average time increment for each step
 delta_t = 1 / num_vacancies / normilization_rate
 n_steps = int(t_max / delta_t)
 n_skip = 100  # every n_skip th step is saved in the xyz files
-t = 0  # in ns
+t = 0  # store simulation time in ns
 for i in range(n_steps):
     if i % n_skip == 0:
         write_frame_to_xyz(
             filename=trajectory_file,
             atom_positions=MCmodel.get_cartesian_atom_positions(),
             vacancy_positions=MCmodel.get_cartesian_vacancy_positions(),
+            comment_string=f"t = {t}\n",
         )
     MCmodel.mc_step()
+    t += delta_t
 print(
     f"number of jumps after {n_steps} MC steps ({n_steps*delta_t} ns):", MCmodel.njumps
 )
