@@ -31,9 +31,9 @@ class MoS2MC:
         ny: int,
         initial_vacancies: NDArray[np.int32],
         unit_vectors: NDArray[np.float64],
-        time_step: float,
         default_rate: float,
         association_rate: float,
+        normilization_rate: float,
     ) -> None:
         """
         Initialize the Monte-Carlo model
@@ -59,8 +59,9 @@ class MoS2MC:
         self.nx = np.int32(nx)
         self.ny = np.int32(ny)
         self.unit_vectors = np.ascontiguousarray(unit_vectors, dtype=np.float64)
-        self.association_probability = 1 - np.exp(-association_rate * time_step)
-        self.default_probability = 1 - np.exp(-default_rate * time_step)
+        self.association_rate = association_rate
+        self.default_rate = default_rate
+        self.normilization_rate = normilization_rate
         # apply pbc to the vacancies
         # make sure that this list always only contains values in the first unit cell
         self.vacancies = np.ascontiguousarray(
@@ -300,7 +301,7 @@ class MoS2MC:
             return True
         return False
 
-    def get_jump_probability(
+    def get_jump_rate(
         self,
         this_site: NDArray[np.int32],
         assisting_site_direction: NDArray[np.int32],
@@ -308,9 +309,10 @@ class MoS2MC:
     ):
         """
         Check if the proposed jump would associate two clusters without
-        simultaneously dissociating a cluster. If yes, return the jump
-        probability corresponding to the association rate. If no return the jump
-        probability corresponding to the default rate.
+        simultaneously dissociating a cluster.
+        If yes, return the association rate. If no, return the  default rate.
+        The returned rate is normalized using the maximum rate
+        (normilization_rate) in any case.
         """
         cluster_association = self.check_line_association(
             this_site=this_site,
@@ -324,73 +326,94 @@ class MoS2MC:
                 destination_direction=destination_direction,
             )
             if not cluster_dissociation:
-                return self.association_probability
-        return self.default_probability
+                return self.association_rate / self.normilization_rate
+        return self.default_rate / self.normilization_rate
 
     def mc_step(self):
         """
-        Perform a single Monte-Carlo step (this advances the time by
-        self.time_step / #vacancies).
+        Perform a single Monte-Carlo step (might be a rejection).
         The vacancy to jump (potentially) is selected randomly.
-        The direction of the jump according is selected randomly from
-        self.nearest_neighbor_offsets.
-        If the assisting site is vacant, the probabilities computed from
-        time_step, default_rate and association_rate are used to accept/deny the
-        jump.
+        A rejection kMC algorithm is used:
+            1. Randomly select a vacancy to jump
+            2. List normalized rates of all possible jumps
+            3. Choose a jump or null event by sorting a random number into a
+            partial sum list of the normalized rates
         """
         # randomly select a vacancy to jump (maybe, rejection is possible)
         vac_idx = np.random.randint(len(self.vacancies))
         this_site = self.vacancies[vac_idx].copy()
-        # randomly select the direction of the jump
-        dir_idx = np.random.randint(len(self.nearest_neighbor_offsets))
-        # save the nearest neaghbor sites in that direction
-        # making sure to apply the periodic boundary conditions
-        # check if these nearest neighbor sites are vacant
-        nn_directions = self.nearest_neighbor_offsets[dir_idx]
-        nn_sites = np.empty((2, 2), dtype=np.int32)
-        nn_sites_wrapped = np.empty((2, 2), dtype=np.int32)
-        vacant_check = np.empty(2, dtype=np.bool_)
-        for i, d in enumerate(nn_directions):
-            nn_sites[i] = this_site + d
-            nn_sites_wrapped[i] = self.apply_pbc(this_site + d)
-            vacant_check[i] = self.is_vacant(nn_sites_wrapped[i])
-        # check if a jump is possible
-        do_jump = False
-        if vacant_check[0] and not vacant_check[1]:
-            # vacancy jumps from this_site to nn[1]
-            assisting_direction = nn_directions[0]
-            destination_direction = nn_directions[1]
-            jump_probability = self.get_jump_probability(
+
+        # compute transition rates for each jump direction
+        transition_rates = []
+        destination_directions = []
+        for dir_idx, nn_directions in enumerate(self.nearest_neighbor_offsets):
+            # save the nearest neaghbor sites in this direction
+            # making sure to apply the periodic boundary conditions
+            # check if these nearest neighbor sites are vacant
+            nn_directions = self.nearest_neighbor_offsets[dir_idx]
+            nn_sites = np.empty((2, 2), dtype=np.int32)
+            nn_sites_wrapped = np.empty((2, 2), dtype=np.int32)
+            vacant_check = np.empty(2, dtype=np.bool_)
+            for i, d in enumerate(nn_directions):
+                nn_sites[i] = this_site + d
+                nn_sites_wrapped[i] = self.apply_pbc(this_site + d)
+                vacant_check[i] = self.is_vacant(nn_sites_wrapped[i])
+            # check if a jump is possible
+            if np.all(vacant_check):
+                # no jump because both neighboring sites are vacant
+                continue
+            if not np.any(vacant_check):
+                # no jump because neither neighboring site is vacant
+                continue
+            if vacant_check[0] and not vacant_check[1]:
+                # vacancy jumps from this_site to nn[1]
+                assisting_direction = nn_directions[0]
+                destination_direction = nn_directions[1]
+            else:
+                # same as elif vacant_check[1] and not vacant_check[0]:
+                # vacancy jumps from this_site to nn[0]
+                assisting_direction = nn_directions[1]
+                destination_direction = nn_directions[0]
+
+            # compute the jump rate
+            jump_probability = self.get_jump_rate(
                 this_site=this_site,
                 assisting_site_direction=assisting_direction,
                 destination_direction=destination_direction,
             )
+            transition_rates.append(jump_probability)
+            destination_directions.append(destination_direction)
 
-        elif vacant_check[1] and not vacant_check[0]:
-            # vacancy jumps from this_site to nn[0]
-            assisting_direction = nn_directions[1]
-            destination_direction = nn_directions[0]
-            jump_probability = self.get_jump_probability(
-                this_site=this_site,
-                assisting_site_direction=assisting_direction,
-                destination_direction=destination_direction,
+        # determine which transition to perform
+        if len(transition_rates) == 0:
+            # no jump is possible -> rejection (null-event)
+            return
+        cumulative_transition_rates = np.cumsum(transition_rates)
+        if cumulative_transition_rates[-1] > self.normilization_rate:
+            raise ValueError(
+                f"Current sum of local rates of {cumulative_transition_rates[-1]} is higher than the normilization_rate"
             )
-            do_jump = np.random.rand() < jump_probability
+        u = np.random.rand()
+        if u >= cumulative_transition_rates[-1]:
+            # rejection (null-event)
+            return
+        # otherwise, search in list of partial sums
+        idx = np.searchsorted(cumulative_transition_rates, u)
+        destination_direction = destination_directions[idx]
 
-        if do_jump:
-            # accept the jump
-            self.njumps += 1
-            # calculate new sites for vacancy atom
-            new_vacancy_pos = self.vacancies[vac_idx] + destination_direction
-            new_vacancy_pos_wrapped = self.apply_pbc(new_vacancy_pos)
-            atom_idx = self.index_lookup[tuple(new_vacancy_pos_wrapped)].copy()
-            new_atom_pos = self.atoms[atom_idx] - destination_direction
-            new_atom_pos_wrapped = self.apply_pbc(new_atom_pos)
-            # update everything
-            self.vacancies[vac_idx] = new_vacancy_pos
-            self.vacancies_wrapped[vac_idx] = new_vacancy_pos_wrapped
-            self.atoms[atom_idx] = new_atom_pos
-            self.index_lookup[tuple(new_vacancy_pos_wrapped)] = self.index_lookup[
-                tuple(new_atom_pos_wrapped)
-            ].copy()
-            self.index_lookup[tuple(new_atom_pos_wrapped)] = atom_idx
+        # accept the jump
+        self.njumps += 1
+        # calculate new sites for vacancy atom
+        new_vacancy_pos = self.vacancies[vac_idx] + destination_direction
+        new_vacancy_pos_wrapped = self.apply_pbc(new_vacancy_pos)
+        atom_idx = self.index_lookup[tuple(new_vacancy_pos_wrapped)].copy()
+        new_atom_pos = self.atoms[atom_idx] - destination_direction
+        new_atom_pos_wrapped = self.apply_pbc(new_atom_pos)
+        # update everything
+        self.vacancies[vac_idx] = new_vacancy_pos
+        self.vacancies_wrapped[vac_idx] = new_vacancy_pos_wrapped
+        self.atoms[atom_idx] = new_atom_pos
+        self.index_lookup[tuple(new_vacancy_pos_wrapped)] = self.index_lookup[
+            tuple(new_atom_pos_wrapped)
+        ].copy()
+        self.index_lookup[tuple(new_atom_pos_wrapped)] = atom_idx

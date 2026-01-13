@@ -15,18 +15,21 @@ cell = np.array(  # 2d unit cell used to calculate cartesian positions of atoms
     ]
 )
 # setup indices for a straight line of vacancies
-nx, ny = 15, 15
-vacancy_density = 20  # in %
+nx, ny = 50, 50
+vacancy_density = 12  # in %
 num_vacancies = int(nx * ny * vacancy_density / 100)
 print(f"initializing {num_vacancies} vacancies on random sites")
 initial_vacancies = initialize_random_vacancies(nx, ny, num_vacancies=num_vacancies)
 # initialize the model
+normilization_rate = 101.90  # rates in 1/ns
 MCmodel = MoS2MC(
     nx=nx,  # number of sites in x
     ny=ny,  # number of sites in y
     initial_vacancies=initial_vacancies,
     unit_vectors=cell,
-    dissociation_probabilty=1,  # propability for a jump that dissociates a vacancy line
+    default_rate=1.0953,  # rates in 1/ns
+    association_rate=101.90,
+    normilization_rate=normilization_rate,
 )
 
 # define file to save the trajectory to
@@ -38,23 +41,30 @@ if os.path.isfile(trajectory_file):
     os.remove(trajectory_file_wrapped)
 
 # run the simulation for n_step steps and save the positions at every n_skip th step
-n_sweeps = 100
-n_steps = n_sweeps * num_vacancies
-n_skip = 1
+t_max = 1  # in ns
+delta_t = 1 / num_vacancies / normilization_rate
+n_steps = int(t_max / delta_t)
+n_skip = 100  # every n_skip th step is saved in the xyz files
+t = 0  # in ns
 for i in range(n_steps):
     if i % n_skip == 0:
         write_frame_to_xyz(
             filename=trajectory_file,
             atom_positions=MCmodel.get_cartesian_atom_positions(),
             vacancy_positions=MCmodel.get_cartesian_vacancy_positions(),
+            comment_string=f"t = {t}\n",
         )
         write_frame_to_xyz(
             filename=trajectory_file_wrapped,
             atom_positions=MCmodel.get_cartesian_atom_positions_wrapped(),
             vacancy_positions=MCmodel.get_cartesian_vacancy_positions_wrapped(),
+            comment_string=f"t = {t}\n",
         )
     MCmodel.mc_step()
-print(f"number of jumps after {n_steps} MC steps:", MCmodel.njumps)
+    t += delta_t
+print(
+    f"number of jumps after {n_steps} MC steps ({n_steps*delta_t} ns):", MCmodel.njumps
+)
 
 # save a xyz file with the Mo layer and the bottom S layer to overlay with the trajectory in vmd
 additional_atoms, labels = MCmodel.get_additional_layers_positions(

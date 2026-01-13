@@ -11,17 +11,20 @@ cell = np.array(  # 2d unit cell used to calculate cartesian positions of atoms
     ]
 )
 # setup indices for a straight line of vacancies
-nvac = 4
-initial_vacancies = np.zeros((nvac, 2), dtype=np.int32)
+num_vacancies = 4
+initial_vacancies = np.zeros((num_vacancies, 2), dtype=np.int32)
 initial_vacancies[:, 0] = 3
-initial_vacancies[:, 1] = range(3, 3 + nvac)
+initial_vacancies[:, 1] = range(3, 3 + num_vacancies)
 # initialize the model
+normilization_rate = 101.90  # rates in 1/ns
 MCmodel = MoS2MC(
     nx=10,  # number of sites in x
     ny=10,  # number of sites in y
     initial_vacancies=initial_vacancies,
     unit_vectors=cell,
-    dissociation_probabilty=1,  # propability for a jump that dissociates a vacancy line
+    default_rate=1.0953,  # rates in 1/ns
+    association_rate=101.90,
+    normilization_rate=normilization_rate,
 )
 print("initial vacancy positions:", MCmodel.vacancies)
 
@@ -33,9 +36,11 @@ if os.path.isfile(trajectory_file):
 
 # run the simulation for n_step iterations and save the positions at every n_skip th iteration
 # using the number of sweeps as time unit
-n_sweeps = 1000
-n_steps = n_sweeps * nvac
-n_skip = 10 * nvac
+t_max = 100  # in ns
+delta_t = 1 / num_vacancies / normilization_rate
+n_steps = int(t_max / delta_t)
+n_skip = 100  # every n_skip th step is saved in the xyz files
+t = 0  # in ns
 for i in range(n_steps):
     if i % n_skip == 0:
         write_frame_to_xyz(
@@ -44,7 +49,9 @@ for i in range(n_steps):
             vacancy_positions=MCmodel.get_cartesian_vacancy_positions(),
         )
     MCmodel.mc_step()
-print(f"number of jumps after {n_sweeps} MC sweeps:", MCmodel.njumps)
+print(
+    f"number of jumps after {n_steps} MC steps ({n_steps*delta_t} ns):", MCmodel.njumps
+)
 print("final vacancy positions:", MCmodel.vacancies)
 
 # save a xyz file with the Mo layer and the bottom S layer to overlay with the trajectory in vmd

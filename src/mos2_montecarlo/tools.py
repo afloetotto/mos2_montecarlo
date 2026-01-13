@@ -35,6 +35,7 @@ def write_frame_to_xyz(
     filename: Union[str, PathLike],
     atom_positions: NDArray[np.float64],
     vacancy_positions,
+    comment_string="frame from Monte-Carlo simulation\n",
 ):
     """
     Write atomic positions to an XYZ file, assuming all atoms are sulfur. This
@@ -48,7 +49,7 @@ def write_frame_to_xyz(
     with open(filename, "a") as f:
         num_atoms = len(atom_positions) + len(vacancy_positions)
         f.write(f"{num_atoms}\n")
-        f.write("frame from Monte-Carlo simulation\n")
+        f.write(comment_string)
         for pos in atom_positions:
             f.write(f"S {pos[0]:.8f} {pos[1]:.8f} {pos[2]:.8f}\n")
         for pos in vacancy_positions:

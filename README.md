@@ -16,8 +16,8 @@ This package is still work in progress.
 Using pip's editable installation, you can directly access new versions just by calling `git pull` in the source code directory.
 
 ## Basic Usage
-To Do: Update usage example according for the Gruber dynamics version of the
-package
+To Do: Update this section according to the new model and the new python scripts
+in `./examples`
 
 The following script demonstrates how to initialize the Monte Carlo model provided by this package and run a simulation.
 
