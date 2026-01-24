@@ -251,8 +251,11 @@ class MoS2MC:
             else
         """
         # check if there is another vacancy "opposite" the assisting or
-        # destination site
-        directions = [-assisting_site_direction, -destination_direction]
+        # destination site (looking from the destination site)
+        directions = [
+            2 * destination_direction - assisting_site_direction,
+            2 * destination_direction,
+        ]
         for direction in directions:
             site = self.apply_pbc(this_site + direction)
             if self.is_vacant(site):
@@ -298,8 +301,7 @@ class MoS2MC:
                 np.all(self.nearest_neighbor_offsets == offset, axis=-1)
             )
             check[i] = vacancy_check and not adjacency_check
-            return True
-        return False
+        return np.any(check)
 
     def get_jump_rate(
         self,
@@ -327,6 +329,7 @@ class MoS2MC:
             )
             if not cluster_dissociation:
                 return self.association_rate / self.normilization_rate
+
         return self.default_rate / self.normilization_rate
 
     def mc_step(self):
