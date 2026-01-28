@@ -70,3 +70,30 @@ def initialize_random_vacancies(
     ]
 
     return np.ascontiguousarray(chosen_indices, dtype=np.int32)
+
+
+def select_sites_in_triangle(N, n, seed=None):
+    """
+    Randomly select n lattice sites inside the triangular region
+    with corners (0,0), (N,0), (0,N).
+
+    Returns
+    -------
+    sites : np.ndarray, shape (n, 2)
+        Each row is a lattice coordinate (i, j).
+    """
+    # All lattice sites in the triangle
+    sites = np.array(
+        [(i, j) for i in range(N + 1) for j in range(N + 1 - i)], dtype=int
+    )
+
+    if n > len(sites):
+        raise ValueError(f"n={n} exceeds number of sites ({len(sites)}) in triangle")
+
+    rng = np.random.default_rng(seed)
+    indices = rng.choice(len(sites), size=n, replace=False)
+
+    return sites[indices]
+
+
+print(select_sites_in_triangle(7, 2))
