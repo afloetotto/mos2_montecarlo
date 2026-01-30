@@ -94,6 +94,3 @@ def select_sites_in_triangle(N, n, seed=None):
     indices = rng.choice(len(sites), size=n, replace=False)
 
     return sites[indices]
-
-
-print(select_sites_in_triangle(7, 2))
