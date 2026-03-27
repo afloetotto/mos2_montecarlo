@@ -1,6 +1,0 @@
-Metadata-Version: 2.2
-Name: mos2_montecarlo
-Version: 0.1
-Requires-Dist: matplotlib
-Requires-Dist: numpy
-Dynamic: requires-dist

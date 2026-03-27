@@ -6,3 +6,4 @@ __pycache__
 examples/random_density_20_wrapped.xyz
 examples/random_density_20.xyz
 examples/trajectory_basic_usage.xyz
+src/mos2_montecarlo.egg-info/PKG-INFO
