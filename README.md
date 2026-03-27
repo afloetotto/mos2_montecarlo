@@ -1,6 +1,6 @@
 # mos2_montecarlo
 
-This package includes tools to perform Monte-Carlo simulations on the lattice of one sulfur layer in MoS₂ (or other 2d lattices).
+This package includes tools to perform Monte-Carlo simulations on the lattice of one sulfur layer in MoS₂ (or other 2d lattices) (CITATION TO PAPER).
 
 ## Installation
 
@@ -16,14 +16,14 @@ This package is still work in progress.
 Using pip's editable installation, you can directly access new versions just by calling `git pull` in the source code directory.
 
 ## Basic Usage
-To Do: Update this section according to the new model and the new python scripts
-in `./examples`
-
 The following script demonstrates how to initialize the Monte Carlo model provided by this package and run a simulation.
+Further examples are available in `./examples`.
 
 The simulation is performed on a lattice with dimensions nx × ny. Each site on the lattice is identified by a 2D index (`x_ind`, `y_ind`), where `x_ind` and `y_ind` are integer multiples of the 2D lattice’s primitive unit vectors.
 To define the initial state, vacancies positions are specified as a list of these 2D indices.
 The simulation advances by calling the `mc_step()` class method, which performs a single Monte Carlo step.
+
+The MC algorithm only performs cooperative (one-vacancy assisted) vacancy jumps. As described in our publication (INSERT CITATION) there are two different rates for jumps that do or do not associate two separate vacancy clusters.
 
 At every `n_skip` th step the current cartesian positions of atoms and vacancies are appended to a trajectory file in the XYZ format.
 Atoms are annotated with "S" and vacancies with "V".
