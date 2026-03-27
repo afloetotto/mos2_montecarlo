@@ -1,3 +1,7 @@
+"""
+Simple usage example of the mc module provided in this package.
+"""
+
 import os
 import numpy as np
 from mos2_montecarlo.model import MoS2MC

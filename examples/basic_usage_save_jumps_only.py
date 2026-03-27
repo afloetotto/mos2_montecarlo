@@ -1,3 +1,7 @@
+"""
+Very similar to ./basic_usage.py. However, atomic structures are only written to files in the beginning and after a jump occured in a trajectory.
+"""
+
 import os
 import numpy as np
 from mos2_montecarlo.model import MoS2MC

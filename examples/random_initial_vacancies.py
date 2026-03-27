@@ -1,3 +1,7 @@
+"""
+Example of how to perform MC simulations with random intial vacancy positions.
+"""
+
 import os
 import numpy as np
 from mos2_montecarlo.model import MoS2MC
@@ -15,7 +19,7 @@ cell = np.array(  # 2d unit cell used to calculate cartesian positions of atoms
     ]
 )
 # setup indices for a straight line of vacancies
-nx, ny = 50, 50
+nx, ny = 40, 40
 vacancy_density = 12  # in %
 num_vacancies = int(nx * ny * vacancy_density / 100)
 print(f"initializing {num_vacancies} vacancies on random sites")
@@ -41,7 +45,7 @@ if os.path.isfile(trajectory_file):
     os.remove(trajectory_file_wrapped)
 
 # run the simulation for n_step steps and save the positions at every n_skip th step
-t_max = 1  # in ns
+t_max = 0.5  # in ns
 # average time increment for each step
 delta_t = 1 / num_vacancies / normilization_rate
 n_steps = int(t_max / delta_t)
