@@ -54,6 +54,26 @@ class MoS2MC:
             array of shape (2, 2). Each vector is one row of the array. This is
             used to construct the cartesian atomic positions and e.g. save them
             in a xyz file.
+
+            default_rate (float):
+            Rate for jumps that that satisfy the 1-vacancy assisted rule in
+            MoS2 and DO NOT associate two previously unconnected vacancy
+            clusters.
+
+            association_rate (float):
+            Rate for jumps that that satisfy the 1-vacancy assisted rule in
+            MoS2 and DO associate two previously unconnected vacancy clusters.
+
+            normilization_rate (float):
+            Used to normalize the local rates of all cooperative jumps the
+            selected vacancy can perform.
+            The sum of the resulting rates should be between 0 and 1.
+            A null-event/rejection occurs, if a the uniformly drawn random
+            numbers is larger than this sum.
+            A typical choice for the normilization_rate is therefore the
+            maximal possible total jump rate of one vacancy.
+            The average time step associated with one Monte-Carlo step is 1 /
+            (#vacancies * normilization_rate).
         """
         # save parameters as class properties
         self.nx = np.int32(nx)
@@ -334,7 +354,7 @@ class MoS2MC:
 
     def mc_step(self):
         """
-        Perform a single Monte-Carlo step (might be a rejection).
+        Attempt one Monte-Carlo step (might be a rejection).
         The vacancy to jump (potentially) is selected randomly.
         A rejection kMC algorithm is used:
             1. Randomly select a vacancy to jump
