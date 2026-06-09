@@ -9,11 +9,8 @@ After installing git and python you can install this package by calling the foll
 ```bash
 git clone https://gitlab.tu-ilmenau.de/aafl6143/mos2_montecarlo
 cd mos2_montecarlo
-pip install -e .
+pip install .
 ```
-
-This package is still work in progress.
-Using pip's editable installation, you can directly access new versions just by calling `git pull` in the source code directory.
 
 ## Basic Usage
 The following script demonstrates how to initialize the Monte Carlo model provided by this package and run a simulation.
