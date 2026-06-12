@@ -7,7 +7,7 @@ This package includes tools to perform Monte-Carlo simulations on the lattice of
 After installing git and python you can install this package by calling the following commands wherever you want to save the source code folder.
 
 ```bash
-git clone https://gitlab.tu-ilmenau.de/aafl6143/mos2_montecarlo
+git clone https://github.com/afloetotto/mos2_montecarlo
 cd mos2_montecarlo
 pip install .
 ```
