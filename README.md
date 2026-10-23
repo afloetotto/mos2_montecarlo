@@ -1,6 +1,6 @@
 # mos2_montecarlo
 
-This package includes tools to perform Monte-Carlo simulations on the lattice of one sulfur layer in MoS₂. The simulation method is described in detail in https://doi.org/10.48550/arXiv.2606.23214 .
+This package includes tools to perform Monte-Carlo simulations on the lattice of one sulfur layer in MoS₂. The simulation method is described in detail in https://doi.org/10.48550/arXiv.2607.14951.
 
 ## Installation
 
