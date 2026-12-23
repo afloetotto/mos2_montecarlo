@@ -2,7 +2,7 @@
 
 This package includes tools to perform Monte-Carlo simulations on the lattice of one sulfur layer in MoS₂. The simulation method is described in detail in:
 
-[Aaron Flötotto, Benjamin Spetzler, Martin Ziegler, Erich Runge, Christian Dreßler; Self-Organized Defect Clustering and Concentration-Dependent Vacancy Diffusion in MoS2. ACS Materials Lett. 2026](https://doi.org/10.1021/acsmaterialslett.6c00965)
+[A. Flötotto, B. Spetzler, M. Ziegler, E. Runge, C. Dreßler; Self-Organized Defect Clustering and Concentration-Dependent Vacancy Diffusion in MoS2. ACS Materials Lett. (2026)](https://doi.org/10.1021/acsmaterialslett.6c00965)
 
 ## Installation
 
